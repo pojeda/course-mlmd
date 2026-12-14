@@ -1402,6 +1402,12 @@ architectures in deep learning. In an FNN, information flows sequentially from t
 through one or more hidden layers to the output layer, without recurrent or feedback
 connections.
 
+For chemical engineering applications, the inputs may be molecular descriptors, fingerprints,
+formulation variables, or process measurements. The network predicts a property such as
+solubility, viscosity, reaction yield, or a classification label.
+
+![Feedforward network for molecular property prediction](images/fnn_architecture.png)
+
 Mathematically, the transformation at layer $l$ is:
 
 $$
@@ -1420,6 +1426,10 @@ where:
 * $\mathbf{W}^{[l]}$ is the weight matrix,
 * $\mathbf{b}^{[l]}$ is the bias vector,
 * $f(\cdot)$ is the activation function.
+
+For a single molecule, each activation is a column vector. With multiple samples stored as
+columns, the same equation applies to a matrix of activations, with biases broadcast across
+samples. This convention is used consistently in the equations below.
 
 For molecular machine learning, feedforward networks are commonly applied to molecular
 fingerprints, physicochemical descriptors, or learned molecular embeddings.
@@ -1459,9 +1469,9 @@ relationships.
 
 General recommendations:
 
-* Start with $128$–$512$ neurons per layer
-* Gradually reduce dimensionality in deeper layers
-* Use ReLU-family activations for stable optimization
+* Consider modest hidden dimensions, such as 128–512 units, as initial candidates
+* Try shallower and narrower models before increasing complexity
+* Use ReLU-family activations as a practical starting point
 
 A common strategy is:
 
@@ -1487,11 +1497,15 @@ Examples:
 * Toxic/non-toxic classification → sigmoid output
 * Protein family classification → softmax output
 
+These activations describe outputs at inference. In PyTorch, use raw logits when training
+with `BCEWithLogitsLoss` or `CrossEntropyLoss`, which apply the appropriate probability
+transformations internally.
+
 #### Common Architecture Patterns
 
 ##### Pattern 1: Pyramid architecture
 
-Recommended for many molecular property prediction tasks.
+A useful starting design for some molecular property prediction tasks.
 
 ```text
 Input (2048)
@@ -1510,7 +1524,7 @@ Output (1)
 * Gradually compresses information
 * Encourages hierarchical feature learning
 * Reduces parameter count in deeper layers
-* Often improves generalization
+* May improve generalization, depending on the dataset and regularization
 
 This architecture works well when the input space is high-dimensional, such as molecular
 fingerprints.
@@ -1531,8 +1545,8 @@ Output (1)
 
 **Characteristics:**
 
-* Forces the network to learn compact latent representations
-* Useful for feature extraction and dimensionality reduction
+* Encourages, but does not guarantee, compact internal representations
+* Can be useful for feature extraction when trained and evaluated appropriately
 
 The bottleneck layer acts as a compressed representation of the molecule. Note that the diagram
 above is a bottleneck *regressor*: it narrows and then re-expands before producing a single
@@ -1559,7 +1573,7 @@ Output (1)
 * Useful for highly non-linear mappings
 * Easier to tune than aggressively shrinking architectures
 
-This design is often effective when the dataset is large and the target function is complex.
+This design maintains width, although the extra parameters can overfit small molecular datasets.
 
 ### Depth vs. Width Trade-Off
 
@@ -1571,7 +1585,7 @@ The architecture depth and width strongly affect learning behavior.
 | Shallow and wide       | Easier optimization and faster convergence           | Larger parameter count, weaker hierarchy learning     | Smaller datasets, simpler problems              |
 | Balanced architectures | Good compromise between expressiveness and stability | May not fully optimize extreme cases                  | Recommended starting point                      |
 
-A practical starting architecture for molecular property prediction is:
+One candidate architecture for molecular property prediction is:
 
 $$
 2048 \rightarrow 512 \rightarrow 256 \rightarrow 128 \rightarrow 1
@@ -1587,7 +1601,7 @@ Common regularization methods include:
 * Dropout
 * Weight decay
 * Early stopping
-* Batch normalization
+* Batch normalization (primarily for optimization; it is not a substitute for regularization)
 
 ##### Dropout
 
@@ -2031,14 +2045,18 @@ for why this matters.
 
 **A note on this example.** The data are drawn from a small pool of molecules, so the same
 structure appears many times within a split. This is fine for demonstrating the mechanics of a
-training loop, but it is not a realistic benchmark: the network only needs to learn a mapping
-from a few dozen distinct fingerprints to their molecular weights. What the code does avoid,
-deliberately, is letting a molecule appear in more than one split — that would be exactly the
-data leakage described in Section 2.3, and it would make the validation metrics meaningless.
+training loop, but it is not a realistic benchmark: the model learns from a few dozen
+distinct fingerprints with artificial molecular-weight labels. Repeated molecules are not
+independent observations. The code keeps the same molecule out of different partitions
+to prevent molecule-identity leakage and overly optimistic validation results.
 When adapting this pipeline to real data, choose a split that matches the intended use:
 random splits assess similar compounds, while scaffold splits test new structural cores.
 
 ### 2.3 Practical Recommendations and Training Guidelines
+
+The short code snippets in this section illustrate individual practices rather than a
+single executable program. Variables such as `X_train`, `X_val`, `optimizer`, and `epoch`
+must be provided by the surrounding training pipeline.
 
 Training neural networks for molecular property prediction requires more than selecting a model
 architecture. Data quality, preprocessing, optimization settings, and regularization strategies
@@ -2139,8 +2157,9 @@ $$
 
 and similarly for the test set.
 
-For molecular datasets, scaffold-based splitting is often more reliable than random splitting,
-because structurally similar molecules may otherwise appear in multiple sets.
+For estimating performance on new structural families, scaffold-based splitting is often
+more informative than a random split. A random split remains appropriate when deployment
+primarily involves molecules similar to the training set.
 
 ##### Deduplication
 
@@ -2177,8 +2196,9 @@ from inflating evaluation metrics.
 
 Canonical SMILES handle differences in atom ordering, but they will still treat two entries as
 distinct if they differ in stereochemistry annotation, protonation state, or tautomeric form.
-For database-scale deduplication, the InChIKey is a more robust identifier, and RDKit's
-`rdMolStandardize` module can normalize tautomers and charges beforehand.
+For broader standardization, choose explicit rules for salts, protonation, stereochemistry,
+and tautomers. InChIKeys can assist with identity matching, but neither a raw canonical SMILES
+nor an InChIKey replaces a chemically justified standardization protocol.
 
 ```python
 inchikey = Chem.MolToInchiKey(Chem.MolFromSmiles("CCO"))
@@ -2398,8 +2418,8 @@ Potential fixes:
 * adjust the learning rate,
 * verify the labels,
 * inspect feature distributions,
-* try to overfit a small subset deliberately; a model that cannot overfit ten samples has a bug
-  rather than a capacity problem.
+* try fitting a tiny subset as a debugging test; failure may indicate a code, feature,
+  optimization, or capacity problem.
 
 ##### Problem: validation loss increases while training loss decreases
 
@@ -2491,12 +2511,8 @@ torch.save(model.state_dict(), "weights.pth")
 state = torch.load("weights.pth")  # weights_only=True is fine here
 ```
 
-This restores:
-
-* model weights,
-* optimizer state,
-* training history,
-* and training epoch.
+The model and optimizer states are restored from the dictionary. The saved training
+history and epoch are available in the checkpoint but must be read explicitly if needed.
 
 #### 8. Recommendations for molecular data
 
@@ -2513,7 +2529,8 @@ Different fingerprint types capture different chemical information.
 | MACCS keys          | Predefined structural patterns |
 | RDKit fingerprints  | Path-based features            |
 
-Morgan fingerprints are often the best starting point for general molecular tasks.
+Morgan fingerprints are a useful baseline for many molecular property tasks, but other
+fingerprints or physicochemical descriptors may perform better on a particular endpoint.
 
 ##### Molecular size effects
 
@@ -2531,10 +2548,11 @@ RDKit cannot parse malformed molecular representations. Always validate molecule
 training.
 
 ```python
+smiles = 'CCO'  # replace with a SMILES 
 mol = Chem.MolFromSmiles(smiles)
 
 if mol is None:
-    continue
+    raise ValueError(f'Invalid SMILES: {smiles}')
 ```
 
 ##### SMILES enumeration for data augmentation
@@ -2546,7 +2564,8 @@ CCO
 OCC
 ```
 
-represent the same molecule. SMILES randomization can augment datasets and improve robustness.
+represent the same molecule. SMILES randomization can augment sequence-model training; it does not create new chemical
+observations and should be applied only within the training partition.
 
 ```python
 from rdkit import Chem
@@ -2577,848 +2596,82 @@ def enumerate_smiles(smiles, n_variants=5):
 
 This strategy is especially useful for sequence-based models trained directly on SMILES strings.
  
-## 3. Multi-Task Learning
+## 3. Multi-Task Learning and Related Strategies (Brief Overview)
 
-### 3.1 Why and When to Use Multi-Task Learning
+**Multi-task learning (MTL)** trains one model to predict several related properties, using a
+shared representation and separate output heads. It is a training strategy rather than a
+fundamentally different network architecture: a shared FNN, CNN, or RNN may all support MTL.
 
-**Multi-task learning (MTL)** is a modeling strategy in which a single neural network learns
-several related prediction tasks at the same time. Instead of training one model for each
-molecular property, an MTL model shares part of its internal representation across tasks and
-then uses task-specific output layers.
-
-In molecular machine learning, this is useful because many properties depend on overlapping
-chemical features. For example, polarity, molecular size, hydrogen bonding, and lipophilicity
-can influence solubility, permeability, and toxicity.
-
-A multi-task model can be written as:
+For example, one model could predict molecular solubility and lipophilicity while also
+classifying toxicity. Its shared representation and task-specific predictions are
 
 $$
-\hat{y}_t = f_t\left(h_\theta(x)\right)
+\mathbf{h}=f_{\theta}(\mathbf{x}),
+\qquad
+\hat y_t=g_{\phi_t}(\mathbf{h}).
 $$
 
-where:
+A common training objective is a weighted sum of task losses:
 
-* $x$ is the molecular input representation,
-* $h_\theta(x)$ is the shared molecular representation,
-* $f_t$ is the task-specific prediction head for task $t$,
-* $\hat{y}_t$ is the prediction for task $t$.
+$$
+\mathcal{L}_{\mathrm{total}}
+=
+\sum_{t=1}^{T}
+\lambda_t\mathcal{L}_t.
+$$
 
-#### Benefits of multi-task learning
+MTL can help when tasks share useful chemical information and labels are scarce. However,
+unrelated tasks may interfere with one another, a problem called **negative transfer**.
+Regression targets often need appropriate scaling, and missing labels must be masked rather
+than treated as zeros. Classification heads should return logits when using
+`BCEWithLogitsLoss` or `CrossEntropyLoss` in PyTorch.
 
-##### 1. Better generalization
+Other related strategies include **transfer learning**, which reuses representations learned
+from a larger dataset; **self-supervised pretraining**, which learns from unlabeled molecules;
+and **multi-modal learning**, which combines different input representations. These strategies
+are introduced here for context rather than developed as separate practical modules.
 
-Shared layers act as a form of regularization. The model cannot specialize too strongly to one
-task because it must learn features useful across several tasks.
-
-##### 2. Improved data efficiency
-
-Tasks with many labeled examples can help improve representations for tasks with fewer labels.
-
-##### 3. Shared chemical structure-property patterns
-
-Related endpoints may depend on similar molecular features, such as aromaticity, polarity,
-molecular weight, or hydrogen bonding.
-
-##### 4. Transferable molecular representations
-
-The shared network can learn general molecular features that are useful for downstream
-prediction tasks.
-
-##### 5. Computational efficiency
-
-One model can predict several properties in a single forward pass.
-
-#### When multi-task learning works well
-
-MTL is most useful when the tasks are related.
-
-##### Good Use Cases
-
-```text
-ADMET prediction:
-├── Aqueous solubility
-├── Lipophilicity
-├── Caco-2 permeability
-├── BBB permeability
-├── CYP450 inhibition
-├── hERG inhibition
-└── Hepatotoxicity
-```
-
-These tasks are not identical, but they often depend on overlapping molecular features.
-
-##### Less Suitable Cases
-
-MTL may not help when tasks are unrelated or conflicting.
-
-Examples:
-
-* Predicting solubility and catalytic activity
-* Predicting BBB permeability and an unrelated physical assay
-* Combining tasks where one requires features that harm another task
-
-This problem is called **negative transfer**, where learning one task reduces performance on
-another.
-
-### 3.2 Multi-task model architectures
-
-#### Hard parameter sharing
-
-The most common MTL architecture uses **hard parameter sharing**. The hidden layers are shared
-across all tasks, while each task has its own output head.
-
-```text
-                    Molecular Features
-                           |
-                    Shared Network
-                           |
-        ---------------------------------------
-        |                  |                  |
- Solubility Head     BBB Head          Toxicity Head
-        |                  |                  |
-  Regression         Regression        Classification
-```
-
-The shared network learns general molecular representations, while each task-specific head
-learns how to use those representations for one endpoint.
-
-An important design decision is that classification heads output **raw logits** rather than
-probabilities. No sigmoid or softmax is applied inside the model. The corresponding losses
-(`BCEWithLogitsLoss`, `CrossEntropyLoss`) apply the activation internally using the log-sum-exp
-trick, which is numerically more stable than applying it separately. Applying a sigmoid in the
-head and then using `BCEWithLogitsLoss` is a common and silent error, since it squashes the
-outputs twice.
-
-#### PyTorch implementation
-
-??? note "Example"
+??? info "Advanced material: A multi-task model in a few lines"
 
     ```python
     import torch
     import torch.nn as nn
 
-
-    class MultiTaskMolecularModel(nn.Module):
-        """
-        Multi-task neural network for molecular property prediction.
-
-        The model contains:
-        1. Shared hidden layers
-        2. One task-specific output head per task
-
-        All classification heads emit raw logits.
-        """
-
-        def __init__(
-            self,
-            input_dim=2048,
-            shared_dims=(512, 256),
-            task_configs=None,
-            dropout_rate=0.3
-        ):
+    class MultiTaskFNN(nn.Module):
+        def __init__(self, input_dim=2048):
             super().__init__()
-
-            if task_configs is None:
-                task_configs = [
-                    {
-                        "name": "solubility",
-                        "output_dim": 1,
-                        "task_type": "regression"
-                    },
-                    {
-                        "name": "toxicity",
-                        "output_dim": 1,
-                        "task_type": "binary_classification"
-                    }
-                ]
-
-            self.task_configs = task_configs
-            self.task_names = [task["name"] for task in task_configs]
-
-            shared_layers = []
-            prev_dim = input_dim
-
-            for hidden_dim in shared_dims:
-                shared_layers.extend([
-                    nn.Linear(prev_dim, hidden_dim),
-                    nn.BatchNorm1d(hidden_dim),
-                    nn.ReLU(),
-                    nn.Dropout(dropout_rate)
-                ])
-                prev_dim = hidden_dim
-
-            self.shared_network = nn.Sequential(*shared_layers)
-
-            self.task_heads = nn.ModuleDict()
-
-            for task in task_configs:
-                task_name = task["name"]
-                output_dim = task["output_dim"]
-
-                self.task_heads[task_name] = nn.Sequential(
-                    nn.Linear(prev_dim, 128),
-                    nn.ReLU(),
-                    nn.Dropout(dropout_rate),
-                    nn.Linear(128, output_dim)
-                )
+            self.shared = nn.Sequential(
+                nn.Linear(input_dim, 128),
+                nn.ReLU(),
+            )
+            self.solubility = nn.Linear(128, 1)
+            self.toxicity = nn.Linear(128, 1)  # Raw logit
 
         def forward(self, x):
-            shared_features = self.shared_network(x)
+            h = self.shared(x)
+            return self.solubility(h), self.toxicity(h)
 
-            outputs = {}
-
-            for task_name in self.task_names:
-                outputs[task_name] = self.task_heads[task_name](shared_features)
-
-            return outputs
-
-        def get_shared_features(self, x):
-            return self.shared_network(x)
+    model = MultiTaskFNN()
+    x = torch.zeros(4, 2048)
+    solubility, toxicity_logits = model(x)
+    print(solubility.shape, toxicity_logits.shape)
     ```
 
-Because the shared network contains `nn.BatchNorm1d`, the training `DataLoader` should be
-created with `drop_last=True`. A final batch containing a single sample would otherwise raise an
-error, since batch statistics cannot be computed from one observation.
-
-Example configuration:
-
-??? note "Example"
-
-    ```python
-    task_configs = [
-        {
-            "name": "solubility",
-            "output_dim": 1,
-            "task_type": "regression"
-        },
-        {
-            "name": "bbb_permeability",
-            "output_dim": 1,
-            "task_type": "regression"
-        },
-        {
-            "name": "toxicity",
-            "output_dim": 1,
-            "task_type": "binary_classification"
-        },
-        {
-            # Five CYP isoforms (1A2, 2C9, 2C19, 2D6, 3A4), each an
-            # independent binary endpoint: a molecule can inhibit several
-            # at once, so this is multi-label, not multiclass.
-            "name": "cyp450_inhibition",
-            "output_dim": 5,
-            "task_type": "multilabel_classification"
-        }
-    ]
-
-    model = MultiTaskMolecularModel(
-        input_dim=2048,
-        shared_dims=(512, 256),
-        task_configs=task_configs,
-        dropout_rate=0.3
-    )
-
-    print(model)
-    ```
-
-**Multiclass versus multi-label.** These are easy to conflate, and the distinction determines
-both the output activation and the loss. Multiclass classification assumes the classes are
-mutually exclusive, so softmax with `CrossEntropyLoss` is appropriate and the predicted
-probabilities sum to 1. Multi-label classification allows several labels to be active
-simultaneously, which requires an independent sigmoid per output and `BCEWithLogitsLoss`.
-CYP450 inhibition across isoforms is a multi-label problem: treating it as multiclass would make
-the model structurally unable to predict a molecule that inhibits two isoforms.
-
-### 3.3 Multi-Task Loss Function
-
-The total loss is usually a weighted sum of task-specific losses:
-
-$$
-L_{\text{total}}
-=
-\sum_{t=1}^{T}
-\lambda_t L_t
-$$
-
-where:
-
-* $T$ is the number of tasks,
-* $L_t$ is the loss for task $t$,
-* $\lambda_t$ is the weight assigned to task $t$.
-
-Different tasks require different loss functions:
-
-| Task Type                 |                Output Shape | Loss Function       |
-| ------------------------- | --------------------------: | ------------------- |
-| Regression                |           `(batch_size, 1)` | `MSELoss`           |
-| Binary classification     |           `(batch_size, 1)` | `BCEWithLogitsLoss` |
-| Multi-label classification | `(batch_size, num_labels)` | `BCEWithLogitsLoss` |
-| Multiclass classification | `(batch_size, num_classes)` | `CrossEntropyLoss`  |
-
-#### Handling missing labels
-
-Real molecular datasets are sparse. A compound in a public ADMET collection is typically
-measured on only a few endpoints, so most (molecule, task) pairs have no label at all — in
-benchmarks such as Tox21 the label matrix can be more than 80% empty. Multi-task learning is
-valuable precisely because it can exploit these partially labeled records, but only if the loss
-ignores the missing entries rather than treating them as zeros.
-
-The implementation below encodes missing labels as `NaN` and masks them per sample, so each
-task's loss is averaged over the samples that were actually measured.
-
-??? note "Example"
-
-    ```python
-    import torch
-    import torch.nn as nn
-
-
-    def compute_multitask_loss(outputs, labels, task_configs, task_weights=None):
-        """
-        Compute a weighted multi-task loss with per-sample masking.
-
-        labels is a dictionary mapping task names to tensors:
-            {
-                "solubility": tensor of shape (batch_size, 1),
-                "toxicity": tensor of shape (batch_size, 1),
-                "cyp450_inhibition": tensor of shape (batch_size, 5),
-            }
-
-        Missing measurements are encoded as NaN and are excluded from the
-        loss. An entire task may also be omitted or set to None.
-        """
-
-        if task_weights is None:
-            task_weights = {task["name"]: 1.0 for task in task_configs}
-
-        total_loss = None
-        task_losses = {}
-
-        for task in task_configs:
-            task_name = task["name"]
-            task_type = task["task_type"]
-
-            if labels.get(task_name) is None:
-                continue
-
-            pred = outputs[task_name]
-            true = labels[task_name]
-
-            if task_type == "regression":
-                true = true.float().view_as(pred)
-                mask = ~torch.isnan(true)
-
-                if mask.sum() == 0:
-                    continue
-
-                loss = nn.functional.mse_loss(pred[mask], true[mask])
-
-            elif task_type in ("binary_classification", "multilabel_classification"):
-                true = true.float().view_as(pred)
-                mask = ~torch.isnan(true)
-
-                if mask.sum() == 0:
-                    continue
-
-                loss = nn.functional.binary_cross_entropy_with_logits(
-                    pred[mask], true[mask]
-                )
-
-            elif task_type == "multiclass_classification":
-                true = true.view(-1)
-                # Missing class labels are encoded as -1
-                mask = true >= 0
-
-                if mask.sum() == 0:
-                    continue
-
-                loss = nn.functional.cross_entropy(
-                    pred[mask], true[mask].long()
-                )
-
-            else:
-                raise ValueError(f"Unknown task type: {task_type}")
-
-            task_losses[task_name] = loss.item()
-
-            weighted = task_weights[task_name] * loss
-            total_loss = weighted if total_loss is None else total_loss + weighted
-
-        # Guard against a batch in which no task has any label: returning a
-        # plain float would make loss.backward() fail.
-        if total_loss is None:
-            device = next(iter(outputs.values())).device
-            total_loss = torch.zeros((), device=device, requires_grad=True)
-
-        return total_loss, task_losses
-    ```
-
-Note that the functional forms (`nn.functional.mse_loss` and similar) are used rather than
-constructing `nn.MSELoss()` objects inside the loop. The two are equivalent, but the functional
-version avoids allocating a new module on every batch.
-
-### 3.4 Multi-task training loop
-
-??? note "Example"
-
-    ```python
-    import copy
-    import torch.optim as optim
-
-
-    def move_labels_to_device(batch_labels, device):
-        moved_labels = {}
-
-        for key, value in batch_labels.items():
-            if value is None:
-                moved_labels[key] = None
-            else:
-                moved_labels[key] = value.to(device)
-
-        return moved_labels
-
-
-    def train_multitask_model(
-        model,
-        train_loader,
-        val_loader,
-        task_configs,
-        num_epochs=100,
-        device=None,
-        learning_rate=1e-3,
-        patience=15
-    ):
-        """
-        Train a multi-task molecular prediction model.
-        """
-
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        device = torch.device(device)
-        model = model.to(device)
-
-        optimizer = optim.AdamW(
-            model.parameters(),
-            lr=learning_rate,
-            weight_decay=1e-5
-        )
-
-        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer,
-            mode="min",
-            patience=5,
-            factor=0.5
-        )
-
-        task_weights = {task["name"]: 1.0 for task in task_configs}
-
-        history = {
-            "train_loss": [],
-            "val_loss": [],
-            "task_losses": {task["name"]: [] for task in task_configs}
-        }
-
-        best_val_loss = float("inf")
-        best_model_state = copy.deepcopy(model.state_dict())
-        patience_counter = 0
-
-        for epoch in range(num_epochs):
-            model.train()
-            train_loss = 0.0
-            train_seen = 0
-
-            for batch_x, batch_labels in train_loader:
-                batch_x = batch_x.to(device)
-                batch_labels = move_labels_to_device(batch_labels, device)
-
-                optimizer.zero_grad()
-
-                outputs = model(batch_x)
-
-                loss, task_losses = compute_multitask_loss(
-                    outputs,
-                    batch_labels,
-                    task_configs,
-                    task_weights
-                )
-
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-                optimizer.step()
-
-                train_loss += loss.item() * batch_x.size(0)
-                train_seen += batch_x.size(0)
-
-            train_loss /= train_seen
-
-            model.eval()
-            val_loss = 0.0
-            val_seen = 0
-
-            # Accumulate per-task losses weighted by batch size, so that
-            # they are averaged consistently with the total loss.
-            val_task_loss_sums = {task["name"]: 0.0 for task in task_configs}
-            val_task_counts = {task["name"]: 0 for task in task_configs}
-
-            with torch.no_grad():
-                for batch_x, batch_labels in val_loader:
-                    batch_x = batch_x.to(device)
-                    batch_labels = move_labels_to_device(batch_labels, device)
-
-                    outputs = model(batch_x)
-
-                    loss, task_losses = compute_multitask_loss(
-                        outputs,
-                        batch_labels,
-                        task_configs,
-                        task_weights
-                    )
-
-                    batch_size = batch_x.size(0)
-                    val_loss += loss.item() * batch_size
-                    val_seen += batch_size
-
-                    for task_name, task_loss in task_losses.items():
-                        val_task_loss_sums[task_name] += task_loss * batch_size
-                        val_task_counts[task_name] += batch_size
-
-            val_loss /= val_seen
-
-            scheduler.step(val_loss)
-
-            history["train_loss"].append(train_loss)
-            history["val_loss"].append(val_loss)
-
-            for task in task_configs:
-                task_name = task["name"]
-
-                if val_task_counts[task_name] > 0:
-                    avg_task_loss = (
-                        val_task_loss_sums[task_name]
-                        / val_task_counts[task_name]
-                    )
-                else:
-                    avg_task_loss = None
-
-                history["task_losses"][task_name].append(avg_task_loss)
-
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                best_model_state = copy.deepcopy(model.state_dict())
-                patience_counter = 0
-            else:
-                patience_counter += 1
-
-            if (epoch + 1) % 10 == 0:
-                print(f"Epoch {epoch + 1}/{num_epochs}")
-                print(f"  Train Loss: {train_loss:.4f}")
-                print(f"  Val Loss:   {val_loss:.4f}")
-
-                for task in task_configs:
-                    task_name = task["name"]
-                    task_loss = history["task_losses"][task_name][-1]
-
-                    if task_loss is not None:
-                        print(f"  {task_name}: {task_loss:.4f}")
-
-            if patience_counter >= patience:
-                print(f"Early stopping at epoch {epoch + 1}")
-                break
-
-        model.load_state_dict(best_model_state)
-
-        return model, history
-    ```
-
-### 3.5 Task balancing
-
-Task balancing matters because different losses have different magnitudes. A regression loss on
-an unnormalized target can be orders of magnitude larger than a cross-entropy loss, in which
-case the gradient of the total loss is dominated by the regression task and the classification
-heads barely train. Standardizing regression targets before training removes much of this
-problem and should be the first step.
-
-#### Manual weighting
-
-Manual task weighting is the simplest approach:
-
-```python
-task_weights = {
-    "solubility": 1.0,
-    "bbb_permeability": 2.0,
-    "toxicity": 1.5,
-    "cyp450_inhibition": 1.0
-}
-```
-
-This changes the total loss:
-
-$$
-L_{\text{total}}
-=
-1.0 \, L_{\text{solubility}}
-+
-2.0 \, L_{\text{BBB}}
-+
-1.5 \, L_{\text{toxicity}}
-+
-1.0 \, L_{\text{CYP450}}
-$$
-
-#### Uncertainty-based weighting
-
-Instead of fixing the weights by hand, they can be learned. Kendall, Gal, and Cipolla (CVPR
-2018) proposed treating each task's weight as a learned observation noise $\sigma_t$, giving
-
-$$
-L_{\text{total}}
-=
-\sum_{t=1}^{T}
-\frac{1}{2\sigma_t^{2}} L_t
-+
-\log \sigma_t .
-$$
-
-Parameterizing by $s_t = \log \sigma_t^2$ keeps the optimization unconstrained and numerically
-stable. The $\log \sigma_t$ term prevents the trivial solution of sending every weight to zero.
-The implementation below uses the common simplified form, which drops the factor of
-$\tfrac{1}{2}$; this rescales all tasks equally and so does not change their relative balance.
-
-```python
-class MultiTaskLossWithUncertainty(nn.Module):
-    """
-    Learn task weights using trainable log-variance parameters.
-    """
-
-    def __init__(self, task_names):
-        super().__init__()
-        self.task_names = task_names
-        self.log_vars = nn.ParameterDict({
-            task_name: nn.Parameter(torch.zeros(()))
-            for task_name in task_names
-        })
-
-    def forward(self, task_losses):
-        total_loss = 0.0
-
-        for task_name, loss in task_losses.items():
-            log_var = self.log_vars[task_name]
-            precision = torch.exp(-log_var)
-
-            total_loss = total_loss + precision * loss + log_var
-
-        return total_loss
-```
-
-**These parameters must be given to the optimizer.** The `log_vars` live on the loss module, not
-on the model, so an optimizer built from `model.parameters()` alone will never update them and
-the weights will silently remain at their initial values:
-
-```python
-loss_module = MultiTaskLossWithUncertainty(task_names).to(device)
-
-optimizer = optim.AdamW(
-    list(model.parameters()) + list(loss_module.parameters()),
-    lr=learning_rate,
-    weight_decay=1e-5
-)
-```
-
-Note also that `forward` must receive the task losses as **tensors**, not the detached floats
-returned in the `task_losses` dictionary of `compute_multitask_loss`; otherwise no gradient
-flows back to the model.
-
-This method is useful when tasks have very different noise levels or loss scales.
-
-### 3.6 Evaluating multi-task models
-
-Each task should be evaluated with metrics appropriate for its prediction type. Since the model
-emits logits, classification metrics require converting them to probabilities with a sigmoid
-(binary and multi-label) or taking an argmax over classes (multiclass).
-
-??? note "Example"
-
-    ```python
-    import numpy as np
-    from sklearn.metrics import (
-        mean_squared_error,
-        mean_absolute_error,
-        r2_score,
-        roc_auc_score,
-        accuracy_score,
-        f1_score
-    )
-
-
-    def safe_roc_auc(true, scores):
-        """ROC AUC is undefined when only one class is present."""
-        if len(np.unique(true)) < 2:
-            return None
-        return roc_auc_score(true, scores)
-
-
-    def evaluate_multitask_model(model, test_loader, task_configs, device=None):
-        """
-        Evaluate a multi-task model using task-specific metrics.
-        """
-
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        device = torch.device(device)
-        model = model.to(device)
-        model.eval()
-
-        predictions = {task["name"]: [] for task in task_configs}
-        true_labels = {task["name"]: [] for task in task_configs}
-
-        with torch.no_grad():
-            for batch_x, batch_labels in test_loader:
-                batch_x = batch_x.to(device)
-                outputs = model(batch_x)
-
-                for task in task_configs:
-                    task_name = task["name"]
-
-                    if batch_labels.get(task_name) is None:
-                        continue
-
-                    pred = outputs[task_name].cpu().numpy()
-                    true = batch_labels[task_name].cpu().numpy()
-
-                    predictions[task_name].append(pred)
-                    true_labels[task_name].append(true)
-
-        results = {}
-
-        for task in task_configs:
-            task_name = task["name"]
-            task_type = task["task_type"]
-
-            if len(predictions[task_name]) == 0:
-                results[task_name] = None
-                continue
-
-            pred = np.concatenate(predictions[task_name])
-            true = np.concatenate(true_labels[task_name])
-
-            if task_type == "regression":
-                pred = pred.ravel()
-                true = true.ravel()
-
-                # Exclude unmeasured samples
-                mask = ~np.isnan(true)
-                pred, true = pred[mask], true[mask]
-
-                if len(true) == 0:
-                    results[task_name] = None
-                    continue
-
-                results[task_name] = {
-                    "RMSE": np.sqrt(mean_squared_error(true, pred)),
-                    "MAE": mean_absolute_error(true, pred),
-                    "R2": r2_score(true, pred) if len(true) > 1 else None
-                }
-
-            elif task_type == "binary_classification":
-                logits = pred.ravel()
-                true = true.ravel()
-
-                mask = ~np.isnan(true)
-                logits, true = logits[mask], true[mask].astype(int)
-
-                if len(true) == 0:
-                    results[task_name] = None
-                    continue
-
-                probabilities = 1.0 / (1.0 + np.exp(-logits))
-                pred_binary = (probabilities >= 0.5).astype(int)
-
-                results[task_name] = {
-                    "ROC_AUC": safe_roc_auc(true, probabilities),
-                    "Accuracy": accuracy_score(true, pred_binary),
-                    "F1": f1_score(true, pred_binary, zero_division=0)
-                }
-
-            elif task_type == "multilabel_classification":
-                # Each column is an independent binary endpoint,
-                # so metrics are reported per label.
-                probabilities = 1.0 / (1.0 + np.exp(-pred))
-                per_label = {}
-
-                for j in range(true.shape[1]):
-                    mask = ~np.isnan(true[:, j])
-
-                    if mask.sum() == 0:
-                        per_label[f"label_{j}"] = None
-                        continue
-
-                    true_j = true[mask, j].astype(int)
-                    prob_j = probabilities[mask, j]
-                    pred_j = (prob_j >= 0.5).astype(int)
-
-                    per_label[f"label_{j}"] = {
-                        "ROC_AUC": safe_roc_auc(true_j, prob_j),
-                        "Accuracy": accuracy_score(true_j, pred_j),
-                        "F1": f1_score(true_j, pred_j, zero_division=0)
-                    }
-
-                results[task_name] = per_label
-
-            elif task_type == "multiclass_classification":
-                true = true.ravel().astype(int)
-                mask = true >= 0
-
-                pred_class = np.argmax(pred, axis=1)[mask]
-                true = true[mask]
-
-                if len(true) == 0:
-                    results[task_name] = None
-                    continue
-
-                results[task_name] = {
-                    "Accuracy": accuracy_score(true, pred_class),
-                    "F1_macro": f1_score(
-                        true, pred_class, average="macro", zero_division=0
-                    )
-                }
-
-        return results
-    ```
-
-For imbalanced endpoints — which is the norm in toxicity prediction, where actives are often a
-small minority — accuracy is a poor summary, since a model that predicts the majority class for
-every molecule can score highly. ROC AUC and the F1 score are more informative, and the area
-under the precision-recall curve is often preferred when the positive class is rare.
-
-### 3.7 Summary
-
-Multi-task learning is useful when molecular prediction tasks share chemical information. A good
-MTL model has:
-
-* shared layers for common molecular representations,
-* task-specific heads for individual endpoints,
-* task-specific loss functions matched to each endpoint type,
-* masking so that missing labels do not contribute to the loss,
-* appropriate balancing between tasks,
-* and separate evaluation metrics for regression and classification tasks.
-
-A practical starting point is hard parameter sharing with equal task weights and standardized
-regression targets. More advanced methods, such as uncertainty weighting or gradient balancing,
-can be added later if some tasks dominate training. If multi-task performance is consistently
-worse than single-task baselines, the tasks may be insufficiently related, and negative transfer
-should be suspected.
+This simple example illustrates parameter sharing but does not include a training loop or
+missing-label handling. Those steps are important when working with real ADMET datasets.
 
 ## 4. Convolutional Neural Networks
 
 Convolutional Neural Networks (CNNs) are deep learning models designed to learn local patterns
 and hierarchical representations from structured data. In molecular machine learning, CNNs are
 especially useful when molecules are represented as sequences (such as SMILES strings) or images
-(such as 2D chemical diagrams).
+(such as 2D chemical diagrams). They can also analyze one-dimensional spectra,
+chromatograms, and process-sensor signals or two-dimensional microscopy images.
+
+![Convolutional network for SMILES and signal motifs](images/cnn_architecture.png)
 
 The defining idea is **weight sharing**: the same small set of learnable parameters is applied at
-every position of the input. This makes the operation translation-equivariant and dramatically
+every position of the input. Ignoring boundary effects, this gives translation equivariance and
 reduces the parameter count relative to a fully connected layer, allowing CNNs to detect repeated
 structural motifs wherever they occur.
 
@@ -3529,8 +2782,8 @@ $$
 \mathcal{F}\{f * g\} = \mathcal{F}\{f\} \cdot \mathcal{F}\{g\},
 $$
 
-which is the basis of FFT-accelerated convolution, and the same identity that underlies
-plane-wave electronic structure methods and Ewald summation for long-range electrostatics.
+which is the basis of FFT-accelerated convolution. Related Fourier-transform ideas also
+appear in signal processing and computational physics.
 
 #### Output size and receptive field
 
@@ -3598,13 +2851,13 @@ Different kernel sizes capture molecular patterns at different scales:
 
 | Kernel size | Captures                                     |
 | ----------- | -------------------------------------------- |
-| 3           | Short motifs and local atom environments     |
-| 5           | Functional groups                            |
-| 7           | Larger structural fragments and ring systems |
+| 3           | Short token patterns                         |
+| 5           | Broader local token combinations             |
+| 7           | Longer local token patterns                  |
 
 These correspondences are heuristic rather than exact, since a SMILES string is a linearization
-of a graph: atoms that are adjacent in the molecule can be far apart in the string, particularly
-across ring closures and branches.
+of a molecular graph: atoms adjacent in the graph may be far apart in the string, particularly
+across branches and ring closures.
 
 For a kernel of size $K$, each output element is
 
@@ -3753,6 +3006,7 @@ Correct tokenization matters because some tokens consist of multiple characters:
 * `Cl`
 * `Br`
 * `@@`
+* bracket expressions such as `[NH4+]` (which require more complete parsing)
 
 Matching two-character tokens before single characters is therefore essential: otherwise `Cl`
 could be misread as carbon followed by an unknown token, and `@@` as two chirality marks.
@@ -3979,8 +3233,8 @@ Avoid silently truncating molecules whose SMILES exceed `max_length`, as this lo
         print(f"Epoch {epoch+1}: Loss = {total_loss / n_batches:.4f}")
     ```
 
-This example uses four molecules and is intended only to show that the pieces fit together; no
-meaningful learning can occur on a dataset of this size.
+This example uses only four molecules to demonstrate the code path. Its loss values do not
+provide meaningful evidence of generalization or model quality.
 
 #### Why max pooling works well
 
@@ -4024,15 +3278,16 @@ where $X$ is the input image, $K$ is the kernel, and $Y$ is the output feature m
 * relative atom positioning.
 
 Stereochemistry is sometimes listed here as well, but this should be treated with caution:
-stereochemistry appears in a 2D depiction only through wedge and dash bond styling, which depends
-on the rendering software and the chosen orientation. It is not reliably learnable from images.
+stereochemistry may be encoded with wedge and dash bonds, but this depends on rendering choices.
+Do not assume a molecular image CNN captures stereochemistry consistently or completely.
 
 #### Molecular image CNN
 
 ??? note "Example"
 
     ```python
-    import torchvision.models as models
+    import torch
+    import torch.nn as nn
 
     class Molecular2DCNN(nn.Module):
 
@@ -4083,9 +3338,12 @@ on the rendering software and the chosen orientation. It is not reliably learnab
 
 #### Transfer learning with ResNet
 
-Transfer learning often improves performance when molecular image datasets are small.
+ImageNet pretraining is an optional comparison, not a guaranteed improvement for molecular
+diagrams. Loading pretrained weights may download data, and the same normalization used
+for ImageNet training is needed.
 
 ```python
+import torchvision.models as models
 class MolecularResNet(nn.Module):
 
     def __init__(self, output_dim=1):
@@ -4183,58 +3441,20 @@ has no effect on fingerprint-based approaches.
 * atom-level interactions are important,
 * interpretability at the graph level is required.
 
-#### Hybrid molecular models
+#### Hybrid molecular models (optional)
 
-Combining multiple molecular representations can improve robustness. The essential design point
-is that the branches must be fused at the level of **learned features**, not final predictions:
-concatenating two scalar outputs would reduce the model to a simple ensemble and discard the
-complementary information each branch has extracted.
+Hybrid architectures can combine representations such as SMILES, molecular graphs, spectra,
+and physicochemical descriptors. Typically, each branch first learns a feature vector; those
+vectors are concatenated and passed to a prediction head. More inputs do not guarantee better
+results: compare hybrid models with strong single-representation baselines and account for
+training cost and possible overfitting.
 
-??? note "Example"
+#### Exercise: CNN architecture and data representation
 
-    ```python
-    class HybridMolecularModel(nn.Module):
-
-        def __init__(self, vocab_size, smiles_dim=256, image_dim=512):
-
-            super().__init__()
-
-            self.smiles_branch = SMILES_CNN(
-                vocab_size=vocab_size,
-                hidden_dim=smiles_dim
-            )
-
-            self.image_branch = Molecular2DCNN(
-                feature_dim=image_dim
-            )
-
-            # Fuse the penultimate feature vectors of both branches
-            self.fusion = nn.Sequential(
-                nn.Linear(smiles_dim + image_dim, 256),
-                nn.ReLU(),
-                nn.Dropout(0.3),
-                nn.Linear(256, 1)
-            )
-
-        def forward(self, smiles, images):
-
-            smiles_features = self.smiles_branch.return_features(smiles)
-            image_features = self.image_branch.return_features(images)
-
-            combined = torch.cat(
-                [smiles_features, image_features],
-                dim=1
-            )
-
-            return self.fusion(combined)
-    ```
-
-Hybrid models can outperform single-representation models because they combine sequential
-chemical information with spatial structure. The gain is not automatic, however: if the two
-representations encode largely the same information, as SMILES strings and 2D depictions of the
-same molecule largely do, the additional branch mainly increases the parameter count and the risk
-of overfitting. A hybrid model should always be compared against each single-representation
-baseline before being adopted.
+Using the 1D CNN example, compare kernels of sizes `(3,)`, `(3, 5)`, and `(3, 5, 7)` on
+one fixed training/validation split. Record the number of parameters and validation error.
+Repeat with randomized training SMILES, keeping validation molecules unchanged. Explain why
+a repeated SMILES for the same molecule must never appear in a different split.
 
 ## 5. Recurrent Neural Networks
 
@@ -4248,7 +3468,11 @@ strings**. A 1D CNN also respects token order, but only within the span of its k
 distinguishing strength of an RNN is that its hidden state can, in principle, carry information
 across the entire sequence, letting it model dependencies between tokens that are far apart, for
 example, a ring-opening digit and its matching ring-closure digit. RNNs also handle
-variable-length sequences naturally.
+variable-length sequences naturally. In chemical engineering, recurrent models also apply
+to sensor measurements, process trajectories, and reaction time series. The same issue of
+long-range context arises in both chemical strings and time-dependent process data.
+
+![Recurrent neural network unrolled over a SMILES sequence](images/rnn_architecture.png)
 
 A simplified recurrent update is:
 
@@ -4516,7 +3740,8 @@ the result.
 A standard LSTM summarizes the sequence with a single hidden state. For SMILES strings, useful
 information may appear anywhere in the sequence, and compressing everything into one vector can
 lose it. An attention mechanism instead forms a weighted combination of all positions, learning
-which ones are most relevant to the prediction.
+which positions contribute most to the network's learned sequence summary. These weights
+are not, by themselves, a causal explanation of the predicted molecular property.
 
 The attention weights are:
 
@@ -4708,7 +3933,7 @@ of sequential computation.
 | ---------------- | ------------------------------------------- | ----------------------------------- | ------------------------------------------- |
 | 1D CNN           | Fast, parallelizable, good for local motifs | Weaker long-range sequence modeling | Large-scale screening, toxicity alerts      |
 | LSTM             | Captures sequential dependencies            | Slower than CNNs                    | Longer SMILES, sequence-sensitive patterns  |
-| GRU              | Similar to LSTM but lighter                 | Slightly less expressive than LSTM  | Efficient recurrent modeling                |
+| GRU              | Often fewer parameters than LSTM           | Still processes steps sequentially  | Efficient recurrent modeling                |
 | LSTM + attention | Highlights important tokens                 | More parameters and slower training | Interpretability, complex sequence patterns |
 
 #### Model comparison example
@@ -4953,16 +4178,16 @@ differences rather than incidental configuration choices.
 
 #### Typical behavior
 
-The exact numbers depend on the dataset, target property, split, vocabulary, and training
-settings. The table below is a qualitative expectation, not a measurement; the relative ordering
-is generally reliable, but the magnitudes will vary.
+Performance and runtime depend on the dataset, target, sequence length, hardware,
+implementation, and hyperparameters. The table below offers qualitative tendencies rather
+than a measured or universally valid ranking.
 
 | Model            | Speed   | Parameter count | Strength                                         |
 | ---------------- | ------- | --------------- | ------------------------------------------------ |
 | 1D CNN           | Fastest | Moderate        | Local SMILES motifs                              |
 | GRU              | Medium  | Lower than LSTM | Efficient sequence modeling                      |
 | LSTM             | Slower  | Higher          | Long-range sequence patterns                     |
-| LSTM + attention | Slowest | Highest         | Interpretability and flexible sequence weighting |
+| LSTM + attention | Often slower | Usually higher | Flexible sequence weighting |
 
 #### Recommendations
 
@@ -4972,3197 +4197,364 @@ Use a **GRU** when you want recurrent modeling with fewer parameters and faster 
 
 Use an **LSTM** when long-range sequence dependencies may matter.
 
-Use an **LSTM with attention** when interpretability is important, or when the model should learn
-which SMILES tokens contribute most strongly to the prediction.
+Use an **LSTM with attention** when learned weighting of sequence positions is useful.
+Attention weights should not be treated as a definitive explanation of a prediction.
 
-It is worth noting that, for sequence modeling generally, transformer architectures based on
-self-attention have largely superseded recurrent networks, since they model long-range
-dependencies directly and train in parallel rather than sequentially. The recurrent models here
-remain a lightweight and instructive baseline, and are still competitive on small molecular
-datasets where large transformers tend to overfit.
+Transformer architectures also model sequence dependencies using attention and allow more
+parallel computation than standard RNNs. They are briefly discussed in Section 7; RNNs remain
+instructive and can be practical on modest datasets or streaming process signals.
 
-## 6. Transfer Learning
+#### Exercise: sequence context
 
-Transfer learning uses knowledge learned from one task or dataset to improve performance on
-another related task. In molecular machine learning, this often means pre-training a model on a
-large collection of molecules and then fine-tuning it on a smaller property-specific dataset.
+Train the CNN and LSTM using the same tokenization, data split, and target. Compare validation
+error, training time, and number of parameters. Try different sequence lengths, but do not
+silently truncate molecules. Report whether the recurrent model improves performance enough
+to justify its additional computational cost.
 
-The basic idea is:
+## 6. Variational Autoencoders
 
-$$
-\text{Large molecular dataset}
-\rightarrow
-\text{pre-trained representation}
-\rightarrow
-\text{fine-tuned property predictor}
-$$
+A **Variational Autoencoder (VAE)** is a probabilistic generative model that learns a latent
+representation of data. Whereas an ordinary autoencoder learns a deterministic compressed code,
+a VAE learns a **distribution over latent variables** and uses it to reconstruct or generate data.
+This distinction is important: simply inserting a narrow hidden layer does not make an
+autoencoder a probabilistic generative model.
 
-### 6.1 Why transfer learning for molecules?
+For chemical engineering, VAEs are useful for exploring molecular representation spaces,
+proposing candidate formulations, and generating numerical descriptions of materials.
+Generating a chemically valid molecular graph or 3D structure requires an appropriate
+decoder and chemical constraints; a fingerprint decoder alone cannot guarantee valid molecules.
 
-Transfer learning is especially useful in molecular modeling because high-quality experimental
-labels are often expensive, noisy, or limited.
+![Variational autoencoder: reconstruction and generation](images/vae_architecture.png)
 
-#### Common challenges
+### 6.1 Encoder, Latent Distribution, and Decoder
 
-##### Limited labeled data
-
-Many molecular endpoints have only a few thousand measured examples. For instance, datasets for
-BBB permeability, metabolic stability, or toxicity are usually far smaller than general image or
-text datasets.
-
-##### Imbalanced data availability
-
-Some properties, such as solubility or lipophilicity, may have many labels, while others may have
-only a few hundred or a few thousand reliable measurements.
-
-##### Related molecular properties
-
-Many molecular properties depend on overlapping chemical features. For example:
-
-* lipophilicity and permeability both depend on polarity and hydrophobicity,
-* toxicity and metabolism may depend on reactive substructures,
-* solubility and absorption are influenced by hydrogen bonding and molecular size.
-
-Because of this overlap, a model trained on one molecular task can often help with another.
-
-#### Benefits of transfer learning
-
-* **Better data efficiency:** useful performance with fewer labeled examples.
-* **Faster convergence:** fine-tuned models often need fewer epochs.
-* **Improved generalization:** pre-trained models learn broad molecular patterns.
-* **Domain adaptation:** a model can be adapted from a general chemical dataset to a specialized
-  molecular domain.
-
-#### Example scenario
-
-```text
-Goal:
-Predict BBB permeability using only 5,000 labeled molecules.
-
-Training from scratch:
-- Uses only the BBB dataset
-- Needs more epochs
-- Higher risk of overfitting
-
-Transfer learning:
-- Pre-train on a large molecular dataset
-- Learn general chemical representations
-- Fine-tune on the BBB dataset
-- Usually converges faster and generalizes better
-```
-
-### 6.2 Pre-training strategies
-
-#### 1. Autoencoder pre-training
-
-##### What is an autoencoder?
-
-An autoencoder is a neural network trained to reproduce its own input. It has two parts joined at
-a narrow middle layer. The **encoder** compresses the input $\mathbf{x}$ into a lower-dimensional
-latent vector $\mathbf{z}$, called the bottleneck, and the **decoder** attempts to reconstruct the
-original input from $\mathbf{z}$ alone. Because the bottleneck has fewer dimensions than the
-input, the network cannot simply copy the data through; it must discover a compact code that
-retains the information needed for reconstruction. That code is the learned representation.
-
-The crucial property for transfer learning is that this training is **self-supervised**: the
-target is the input itself, so no labels are required. A large collection of unlabeled molecules —
-of which there are millions in public databases — is enough to train the encoder. Once trained,
-the encoder is kept and the decoder is discarded, and the encoder serves as a feature extractor
-for a downstream task that has only a small number of labels. This is exactly the situation
-described in Section 6.1.
-
-An autoencoder can be viewed as a non-linear generalization of principal component analysis: with
-linear activations and a squared-error loss it recovers the principal subspace, while non-linear
-activations let it capture curved structure that PCA cannot. Common variants include the
-denoising autoencoder, which reconstructs a clean input from a corrupted one, and the variational
-autoencoder, which learns a probability distribution over the latent space and can generate new
-molecules.
-
-##### Autoencoder for molecular fingerprints
-
-For molecular fingerprints:
+The encoder receives an input $\mathbf{x}$ (for example, a molecular fingerprint) and
+predicts the mean and variance of a latent Gaussian distribution:
 
 $$
-\mathbf{x} \rightarrow \mathbf{z} \rightarrow \hat{\mathbf{x}}
+q_{\phi}(\mathbf{z}\mid\mathbf{x})
+=
+\mathcal{N}\left(
+\boldsymbol{\mu}_{\phi}(\mathbf{x}),
+\operatorname{diag}(\boldsymbol{\sigma}_{\phi}^2(\mathbf{x}))
+\right).
 $$
 
-where:
+Rather than outputting the variance directly, neural networks usually predict the
+**log-variance**, $\log\boldsymbol{\sigma}^2$, which can take any real value.
+A latent vector is then sampled from the predicted distribution.
 
-* $\mathbf{x}$ is the input fingerprint,
-* $\mathbf{z}$ is the compressed latent representation,
-* $\hat{\mathbf{x}}$ is the reconstructed fingerprint.
-
-The choice of reconstruction loss must match the data type. Morgan fingerprints are **binary**
-vectors, $x_i \in \{0, 1\}$, so reconstruction is really a set of independent binary
-classification problems, one per bit. The appropriate loss is therefore binary cross-entropy:
+The decoder receives $\mathbf{z}$ and predicts a reconstruction of the original input:
 
 $$
-L =
--\frac{1}{n}
-\sum_{i=1}^{n}
-\left[
-x_i \log \hat{x}_i + (1 - x_i)\log(1 - \hat{x}_i)
-\right].
+p_{\theta}(\mathbf{x}\mid\mathbf{z}).
 $$
 
-Mean squared error would also run, but it treats the bits as continuous regression targets and
-provides weaker gradients when a prediction is confidently wrong. A further point specific to
-fingerprints is that they are **sparse**: the large majority of bits are 0. A model can therefore
-achieve a low loss by predicting mostly zeros, so reconstruction loss alone can be misleading, and
-it is worth also monitoring a metric such as the reconstruction accuracy on the active (nonzero)
-bits.
+For a binary fingerprint, the decoder predicts one Bernoulli probability per bit.
+For continuous molecular descriptors, a Gaussian or another suitable likelihood may be used.
+The likelihood should reflect the type and units of the encoded data.
 
-#### Autoencoder example
+### 6.2 Reparameterization Trick
+
+Direct random sampling would obstruct ordinary backpropagation through the encoder's
+sampling operation. VAEs use the **reparameterization trick**:
+
+$$
+\boldsymbol{\epsilon}
+\sim
+\mathcal{N}(\mathbf{0},\mathbf{I}),
+\qquad
+\mathbf{z}
+=
+\boldsymbol{\mu}_{\phi}(\mathbf{x})
++
+\boldsymbol{\sigma}_{\phi}(\mathbf{x})
+\odot
+\boldsymbol{\epsilon}.
+$$
+
+The random noise is sampled independently of the model parameters. Because the remaining
+operations are differentiable, gradients can propagate into the encoder.
+
+### 6.3 Training Objective: Reconstruction and Regularization
+
+The VAE is commonly trained by maximizing the **evidence lower bound (ELBO)**:
+
+$$
+\mathcal{L}_{\mathrm{ELBO}}(\mathbf{x})
+=
+\mathbb{E}_{q_{\phi}(\mathbf{z}\mid\mathbf{x})}
+\left[\log p_{\theta}(\mathbf{x}\mid\mathbf{z})\right]
+-
+D_{\mathrm{KL}}\left(
+q_{\phi}(\mathbf{z}\mid\mathbf{x})
+\,\middle\|\,
+p(\mathbf{z})
+\right).
+$$
+
+In training, the negative ELBO is minimized. The first term rewards reconstruction accuracy,
+while the Kullback–Leibler (KL) term encourages the encoded distribution to resemble the prior,
+usually $p(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I})$.
+
+For a diagonal Gaussian posterior with mean components $\mu_j$ and log-variance
+components $\ell_j=\log\sigma_j^2$, the KL divergence has a closed form:
+
+$$
+D_{\mathrm{KL}}
+=
+-\frac{1}{2}
+\sum_{j=1}^{d}
+\left(1+\ell_j-\mu_j^2-e^{\ell_j}\right).
+$$
+
+For sparse binary molecular fingerprints, the reconstruction loss can use binary
+cross-entropy, preferably with raw decoder logits and `BCEWithLogitsLoss` for numerical
+stability. Some examples introduce a coefficient $\beta$ for the KL term:
+
+$$
+\mathcal{L}_{\beta\mathrm{-VAE}}
+=
+\mathcal{L}_{\mathrm{reconstruction}}
++
+\beta D_{\mathrm{KL}}.
+$$
+
+When $\beta=1$ and the reconstruction term is the appropriate negative log-likelihood,
+this is the standard negative-ELBO form. Other values change the balance between fidelity
+and regularization, and should not be presented as the same exact likelihood objective.
+
+### 6.4 Practical Example: VAE for Molecular Fingerprints
+
+The example below trains a small VAE on Morgan fingerprints calculated from the public
+Delaney ESOL dataset. The goal is to demonstrate **probabilistic encoding, reconstruction,
+and latent sampling**, not to produce new chemically valid molecules.
 
 ??? note "Example"
 
     ```python
-    import copy
-    import numpy as np
-    import torch
-    import torch.nn as nn
-    import torch.optim as optim
-
-    from torch.utils.data import DataLoader, TensorDataset
-
-    from rdkit import Chem, DataStructs
-    from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
-
-
-    class MolecularAutoencoder(nn.Module):
-        """
-        Autoencoder for learning molecular fingerprint representations.
-
-        The decoder outputs raw logits (no final sigmoid), so it is paired
-        with BCEWithLogitsLoss, which applies the sigmoid internally in a
-        numerically stable way.
-        """
-
-        def __init__(self, input_dim=2048, encoding_dim=256):
-            super().__init__()
-
-            self.encoder = nn.Sequential(
-                nn.Linear(input_dim, 1024),
-                nn.ReLU(),
-                nn.BatchNorm1d(1024),
-
-                nn.Linear(1024, 512),
-                nn.ReLU(),
-                nn.BatchNorm1d(512),
-
-                nn.Linear(512, encoding_dim),
-                nn.ReLU()
-            )
-
-            self.decoder = nn.Sequential(
-                nn.Linear(encoding_dim, 512),
-                nn.ReLU(),
-                nn.BatchNorm1d(512),
-
-                nn.Linear(512, 1024),
-                nn.ReLU(),
-                nn.BatchNorm1d(1024),
-
-                nn.Linear(1024, input_dim)  # logits
-            )
-
-        def forward(self, x):
-            z = self.encoder(x)
-            reconstruction_logits = self.decoder(z)
-            return reconstruction_logits
-
-        def encode(self, x):
-            return self.encoder(x)
-
-
-    def smiles_to_fingerprints(smiles_list, radius=2, n_bits=2048):
-        """
-        Convert SMILES strings to Morgan fingerprints.
-        Invalid molecules are skipped.
-        """
-
-        generator = GetMorganGenerator(radius=radius, fpSize=n_bits)
-
-        fingerprints = []
-
-        for smiles in smiles_list:
-            mol = Chem.MolFromSmiles(str(smiles))
-
-            if mol is None:
-                continue
-
-            fp = generator.GetFingerprint(mol)
-
-            array = np.zeros((n_bits,), dtype=np.float32)
-            DataStructs.ConvertToNumpyArray(fp, array)
-
-            fingerprints.append(array)
-
-        if len(fingerprints) == 0:
-            raise ValueError("No valid molecules were found.")
-
-        return np.asarray(fingerprints, dtype=np.float32)
-
-
-    def pretrain_autoencoder(
-        smiles_list,
-        input_dim=2048,
-        encoding_dim=256,
-        batch_size=256,
-        num_epochs=50,
-        learning_rate=1e-3,
-        device=None
-    ):
-        """
-        Pre-train an autoencoder on unlabeled molecular fingerprints.
-        """
-
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        device = torch.device(device)
-
-        fingerprints = smiles_to_fingerprints(
-            smiles_list,
-            n_bits=input_dim
-        )
-
-        x = torch.tensor(fingerprints, dtype=torch.float32)
-
-        dataset = TensorDataset(x, x)
-
-        if len(dataset) < 2:
-            raise ValueError("At least two valid molecules are needed for pre-training.")
-
-        batch_size = min(batch_size, len(dataset))
-
-        # Discard only a final singleton batch (BatchNorm1d needs two samples).
-        dataloader = DataLoader(
-            dataset,
-            batch_size=batch_size,
-            shuffle=True,
-            drop_last=(len(dataset) % batch_size == 1)
-        )
-
-        model = MolecularAutoencoder(
-            input_dim=input_dim,
-            encoding_dim=encoding_dim
-        ).to(device)
-
-        optimizer = optim.AdamW(
-            model.parameters(),
-            lr=learning_rate,
-            weight_decay=1e-5
-        )
-
-        # Binary targets -> binary cross-entropy on the decoder logits
-        criterion = nn.BCEWithLogitsLoss()
-
-        for epoch in range(num_epochs):
-            model.train()
-            total_loss = 0.0
-            total_samples = 0
-
-            for batch_x, _ in dataloader:
-                batch_x = batch_x.to(device)
-
-                optimizer.zero_grad()
-
-                reconstruction_logits = model(batch_x)
-
-                loss = criterion(reconstruction_logits, batch_x)
-
-                loss.backward()
-                optimizer.step()
-
-                total_loss += loss.item() * batch_x.size(0)
-                total_samples += batch_x.size(0)
-
-            avg_loss = total_loss / total_samples
-
-            if (epoch + 1) % 10 == 0:
-                print(
-                    f"Epoch {epoch + 1}/{num_epochs}, "
-                    f"Reconstruction Loss: {avg_loss:.4f}"
-                )
-
-        return model
-    ```
-
-### 6.3 Using the pre-trained encoder
-
-After pre-training, the encoder can be reused for a supervised molecular property prediction task.
-
-The downstream model is:
-
-$$
-\hat{y} = g_\phi\left(\text{encoder}_\theta(\mathbf{x})\right)
-$$
-
-where:
-
-* $\text{encoder}_\theta$ is the pre-trained encoder,
-* $g_\phi$ is a new prediction head,
-* $\hat{y}$ is the target property prediction.
-
-??? note "Example"
-
-    ```python
-    class PretrainedMolecularModel(nn.Module):
-        """
-        Molecular property predictor using a pre-trained encoder.
-        """
-
-        def __init__(
-            self,
-            pretrained_autoencoder,
-            encoding_dim=256,
-            output_dim=1,
-            freeze_encoder=False
-        ):
-            super().__init__()
-
-            self.encoder = pretrained_autoencoder.encoder
-            self.freeze_encoder = freeze_encoder
-
-            if freeze_encoder:
-                for parameter in self.encoder.parameters():
-                    parameter.requires_grad = False
-
-            self.prediction_head = nn.Sequential(
-                nn.Linear(encoding_dim, 128),
-                nn.ReLU(),
-                nn.Dropout(0.3),
-                nn.Linear(128, output_dim)
-            )
-
-        def train(self, mode=True):
-            super().train(mode)
-            if self.freeze_encoder:
-                # Also freeze BatchNorm running statistics.
-                self.encoder.eval()
-            return self
-
-        def forward(self, x):
-            features = self.encoder(x)
-            prediction = self.prediction_head(features)
-            return prediction
-    ```
-
-The `train` override also keeps the encoder's `BatchNorm1d` statistics fixed when its weights
-are frozen. Otherwise these statistics would continue changing during downstream training,
-even though the encoder parameters have `requires_grad=False`.
-
-### 6.4 Fine-tuning workflow
-
-Fine-tuning adapts the pre-trained model to a specific task.
-
-Typical strategies:
-
-1. **Freeze the encoder:** train only the new prediction head.
-2. **Fine-tune all layers:** update the encoder and prediction head together.
-3. **Gradual unfreezing:** start with a frozen encoder, then progressively unfreeze layers.
-
-#### Dataset for fine-tuning
-
-??? note "Example"
-
-    ```python
-    class MolecularFingerprintDataset(torch.utils.data.Dataset):
-        """
-        Dataset for supervised molecular property prediction.
-        """
-
-        def __init__(self, smiles_list, labels, radius=2, n_bits=2048):
-            generator = GetMorganGenerator(radius=radius, fpSize=n_bits)
-
-            fingerprints = []
-            valid_labels = []
-
-            for smiles, label in zip(smiles_list, labels):
-                mol = Chem.MolFromSmiles(str(smiles))
-
-                if mol is None:
-                    continue
-
-                fp = generator.GetFingerprint(mol)
-
-                array = np.zeros((n_bits,), dtype=np.float32)
-                DataStructs.ConvertToNumpyArray(fp, array)
-
-                fingerprints.append(array)
-                valid_labels.append(label)
-
-            if len(fingerprints) == 0:
-                raise ValueError("No valid molecules were found.")
-
-            self.x = torch.tensor(
-                np.asarray(fingerprints),
-                dtype=torch.float32
-            )
-
-            self.y = torch.tensor(
-                np.asarray(valid_labels),
-                dtype=torch.float32
-            ).view(-1, 1)
-
-        def __len__(self):
-            return len(self.x)
-
-        def __getitem__(self, idx):
-            return self.x[idx], self.y[idx]
-    ```
-
-#### Fine-tuning function
-
-??? note "Example"
-
-    ```python
-    from sklearn.metrics import mean_squared_error
-
-
-    def fine_tune_pretrained_model(
-        pretrained_autoencoder,
-        smiles_train,
-        y_train,
-        smiles_val,
-        y_val,
-        freeze_encoder=True,
-        batch_size=64,
-        num_epochs=30,
-        learning_rate=1e-4,
-        device=None
-    ):
-        """
-        Fine-tune a pre-trained molecular encoder on a downstream
-        regression task.
-        """
-
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        device = torch.device(device)
-
-        model = PretrainedMolecularModel(
-            pretrained_autoencoder=pretrained_autoencoder,
-            encoding_dim=256,
-            output_dim=1,
-            freeze_encoder=freeze_encoder
-        ).to(device)
-
-        train_dataset = MolecularFingerprintDataset(
-            smiles_train,
-            y_train
-        )
-
-        val_dataset = MolecularFingerprintDataset(
-            smiles_val,
-            y_val
-        )
-
-        if len(train_dataset) < 2:
-            raise ValueError("At least two training molecules are required.")
-
-        batch_size = min(batch_size, len(train_dataset))
-
-        train_loader = DataLoader(
-            train_dataset,
-            batch_size=batch_size,
-            shuffle=True,
-            drop_last=(len(train_dataset) % batch_size == 1)
-        )
-
-        val_loader = DataLoader(
-            val_dataset,
-            batch_size=batch_size,
-            shuffle=False
-        )
-
-        optimizer = optim.AdamW(
-            filter(lambda p: p.requires_grad, model.parameters()),
-            lr=learning_rate,
-            weight_decay=1e-5
-        )
-
-        criterion = nn.MSELoss()
-
-        history = {
-            "train_loss": [],
-            "val_loss": [],
-            "val_rmse": []
-        }
-
-        best_val_loss = float("inf")
-        best_model_state = copy.deepcopy(model.state_dict())
-        patience = 10
-        patience_counter = 0
-
-        for epoch in range(num_epochs):
-            model.train()
-
-            train_loss = 0.0
-            train_samples = 0
-
-            for batch_x, batch_y in train_loader:
-                batch_x = batch_x.to(device)
-                batch_y = batch_y.to(device)
-
-                optimizer.zero_grad()
-
-                predictions = model(batch_x)
-
-                loss = criterion(predictions, batch_y)
-
-                loss.backward()
-                optimizer.step()
-
-                train_loss += loss.item() * batch_x.size(0)
-                train_samples += batch_x.size(0)
-
-            train_loss /= train_samples
-
-            model.eval()
-
-            val_loss = 0.0
-            val_samples = 0
-            all_predictions = []
-            all_labels = []
-
-            with torch.no_grad():
-                for batch_x, batch_y in val_loader:
-                    batch_x = batch_x.to(device)
-                    batch_y = batch_y.to(device)
-
-                    predictions = model(batch_x)
-
-                    loss = criterion(predictions, batch_y)
-
-                    val_loss += loss.item() * batch_x.size(0)
-                    val_samples += batch_x.size(0)
-
-                    all_predictions.append(predictions.cpu().numpy())
-                    all_labels.append(batch_y.cpu().numpy())
-
-            val_loss /= val_samples
-
-            all_predictions = np.concatenate(all_predictions).ravel()
-            all_labels = np.concatenate(all_labels).ravel()
-
-            val_rmse = np.sqrt(
-                mean_squared_error(all_labels, all_predictions)
-            )
-
-            history["train_loss"].append(train_loss)
-            history["val_loss"].append(val_loss)
-            history["val_rmse"].append(val_rmse)
-
-            print(
-                f"Epoch {epoch + 1}/{num_epochs}: "
-                f"Train Loss={train_loss:.4f}, "
-                f"Val Loss={val_loss:.4f}, "
-                f"RMSE={val_rmse:.4f}"
-            )
-
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                best_model_state = copy.deepcopy(model.state_dict())
-                patience_counter = 0
-            else:
-                patience_counter += 1
-
-            if patience_counter >= patience:
-                print(f"Early stopping at epoch {epoch + 1}")
-                break
-
-        model.load_state_dict(best_model_state)
-
-        return model, history
-    ```
-
-### 6.5 Gradual unfreezing
-
-Gradual unfreezing is useful when the downstream dataset is small. It avoids changing the
-pre-trained encoder too aggressively at the beginning of fine-tuning, when the randomly
-initialized prediction head produces large, uninformative gradients that could otherwise erase
-the pre-trained features.
-
-??? note "Example"
-
-    ```python
-    def set_requires_grad(module, value):
-        for parameter in module.parameters():
-            parameter.requires_grad = value
-
-
-    def gradual_unfreezing(
-        model,
-        train_loader,
-        criterion,
-        device,
-        phase_epochs=5
-    ):
-        """
-        Fine-tune the model in stages.
-
-        Phase 1:
-            Freeze encoder and train only the prediction head.
-
-        Phase 2:
-            Unfreeze encoder and train the full model with a smaller
-            learning rate.
-        """
-
-        phases = [
-            {
-                "name": "Train prediction head only",
-                "freeze_encoder": True,
-                "learning_rate": 1e-3
-            },
-            {
-                "name": "Fine-tune full model",
-                "freeze_encoder": False,
-                "learning_rate": 1e-4
-            }
-        ]
-
-        for phase in phases:
-            print(f"\n{phase['name']}")
-
-            set_requires_grad(
-                model.encoder,
-                not phase["freeze_encoder"]
-            )
-            model.freeze_encoder = phase["freeze_encoder"]
-
-            optimizer = optim.AdamW(
-                filter(lambda p: p.requires_grad, model.parameters()),
-                lr=phase["learning_rate"],
-                weight_decay=1e-5
-            )
-
-            for epoch in range(phase_epochs):
-                model.train()
-                total_loss = 0.0
-                total_samples = 0
-
-                for batch_x, batch_y in train_loader:
-                    batch_x = batch_x.to(device)
-                    batch_y = batch_y.to(device)
-
-                    optimizer.zero_grad()
-
-                    predictions = model(batch_x)
-
-                    loss = criterion(predictions, batch_y)
-
-                    loss.backward()
-                    optimizer.step()
-
-                    total_loss += loss.item() * batch_x.size(0)
-                    total_samples += batch_x.size(0)
-
-                print(
-                    f"Epoch {epoch + 1}/{phase_epochs}, "
-                    f"Loss: {total_loss / total_samples:.4f}"
-                )
-
-        return model
-    ```
-
-### 6.6 Pre-trained language models for molecules
-
-SMILES strings can also be treated as a chemical language. Models such as ChemBERTa are trained
-on large SMILES datasets and can be fine-tuned for molecular property prediction.
-
-A transformer-based model learns contextual token representations:
-
-$$
-\mathbf{H} = \text{Transformer}(\text{SMILES tokens})
-$$
-
-The prediction head then maps a pooled sequence representation to a molecular property:
-
-$$
-\hat{y} = g(\mathbf{h}_{\text{pooled}})
-$$
-
-#### ChemBERTa fine-tuning example
-
-??? note "Example"
-
-    ```python
-    import torch
-    import torch.nn as nn
-    from transformers import AutoTokenizer, AutoModel
-
-
-    class ChemBERTaFineTuner(nn.Module):
-        """
-        Fine-tune ChemBERTa for molecular property prediction.
-        """
-
-        def __init__(
-            self,
-            model_name="seyonec/ChemBERTa-zinc-base-v1",
-            output_dim=1,
-            dropout_rate=0.3
-        ):
-            super().__init__()
-
-            self.chemberta = AutoModel.from_pretrained(model_name)
-
-            hidden_size = self.chemberta.config.hidden_size
-
-            self.prediction_head = nn.Sequential(
-                nn.Linear(hidden_size, 256),
-                nn.ReLU(),
-                nn.Dropout(dropout_rate),
-                nn.Linear(256, output_dim)
-            )
-
-        def forward(self, input_ids, attention_mask):
-            outputs = self.chemberta(
-                input_ids=input_ids,
-                attention_mask=attention_mask
-            )
-
-            # Mean-pool over real tokens using the attention mask.
-            # This is more robust than taking a single [CLS]/<s> token,
-            # whose position depends on the tokenizer.
-            hidden = outputs.last_hidden_state          # (batch, seq, hidden)
-            mask = attention_mask.unsqueeze(-1).float()  # (batch, seq, 1)
-
-            summed = (hidden * mask).sum(dim=1)
-            counts = mask.sum(dim=1).clamp(min=1e-9)
-            pooled = summed / counts
-
-            prediction = self.prediction_head(pooled)
-
-            return prediction
-    ```
-
-#### ChemBERTa training example
-
-??? note "Example"
-
-    ```python
-    def fine_tune_chemberta(
-        smiles_train,
-        y_train,
-        model_name="seyonec/ChemBERTa-zinc-base-v1",
-        num_epochs=5,
-        learning_rate=2e-5,
-        batch_size=16,
-        device=None
-    ):
-        """
-        Fine-tune ChemBERTa on a molecular regression task.
-
-        Standardize regression targets using training statistics.
-        Returns the model and the statistics needed to invert predictions.
-        """
-
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        device = torch.device(device)
-
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
-
-        encoded = tokenizer(
-            list(smiles_train),
-            padding=True,
-            truncation=True,
-            max_length=256,
-            return_tensors="pt"
-        )
-
-        y_array = np.asarray(y_train, dtype=np.float32)
-        if not np.isfinite(y_array).all():
-            raise ValueError("Training targets must be finite.")
-
-        target_mean = float(y_array.mean())
-        target_std = float(y_array.std())
-        if target_std < 1e-8:
-            target_std = 1.0
-
-        labels = torch.tensor(
-            (y_array - target_mean) / target_std,
-            dtype=torch.float32
-        ).view(-1, 1)
-
-        dataset = TensorDataset(
-            encoded["input_ids"],
-            encoded["attention_mask"],
-            labels
-        )
-
-        dataloader = DataLoader(
-            dataset,
-            batch_size=batch_size,
-            shuffle=True
-        )
-
-        model = ChemBERTaFineTuner(
-            model_name=model_name,
-            output_dim=1
-        ).to(device)
-
-        optimizer = optim.AdamW(
-            model.parameters(),
-            lr=learning_rate,
-            weight_decay=1e-5
-        )
-
-        criterion = nn.MSELoss()
-
-        for epoch in range(num_epochs):
-            model.train()
-            total_loss = 0.0
-            total_samples = 0
-
-            for input_ids, attention_mask, batch_y in dataloader:
-                input_ids = input_ids.to(device)
-                attention_mask = attention_mask.to(device)
-                batch_y = batch_y.to(device)
-
-                optimizer.zero_grad()
-
-                predictions = model(
-                    input_ids=input_ids,
-                    attention_mask=attention_mask
-                )
-
-                loss = criterion(predictions, batch_y)
-
-                loss.backward()
-                optimizer.step()
-
-                total_loss += loss.item() * input_ids.size(0)
-                total_samples += input_ids.size(0)
-
-            print(
-                f"Epoch {epoch + 1}/{num_epochs}, "
-                f"Loss: {total_loss / total_samples:.4f}"
-            )
-
-        return model, target_mean, target_std
-    ```
-
-The returned model predicts standardized targets; recover physical units with
-`prediction = standardized_prediction * target_std + target_mean`.
-Transformer fine-tuning has a few conventions that differ from training a small model from
-scratch. The learning rate is small (typically $2 \times 10^{-5}$ to $5 \times 10^{-5}$), and a
-short linear warmup followed by decay is standard; the `transformers` library provides
-`get_linear_schedule_with_warmup` for this. It is also common to use a lower learning rate for the
-pre-trained backbone than for the freshly initialized prediction head. Gradient clipping at a norm
-of 1.0 is a typical safeguard.
-
-### 6.7 Comparing transfer learning strategies
-
-The best transfer learning strategy depends on the available data and molecular representation.
-
-| Strategy                | Best when                           | Strength                               |
-| ----------------------- | ----------------------------------- | -------------------------------------- |
-| Train from scratch      | Large labeled dataset available     | Simple baseline                        |
-| Autoencoder transfer    | Many unlabeled molecules available  | Learns compact fingerprint features    |
-| Multi-task pre-training | Related labeled tasks are available | Shares information across endpoints    |
-| ChemBERTa fine-tuning   | SMILES data are available           | Uses large-scale language pre-training |
-
-#### Comparison template
-
-??? note "Example"
-
-    ```python
-    def compare_transfer_learning_strategies():
-        """
-        Template for comparing transfer learning strategies.
-
-        WARNING: the numbers below are ILLUSTRATIVE PLACEHOLDERS, not
-        measured results. They show the expected shape of the comparison
-        (transfer methods tending to beat training from scratch on small
-        datasets). Replace them with values from your own experiments.
-        """
-
-        # ILLUSTRATIVE placeholders only -- not real measurements
-        results = {
-            "From Scratch": {
-                "RMSE": 0.95,
-                "R2": 0.68,
-                "Training Time": "120 min"
-            },
-            "Autoencoder Transfer": {
-                "RMSE": 0.78,
-                "R2": 0.79,
-                "Training Time": "45 min"
-            },
-            "Multi-Task Transfer": {
-                "RMSE": 0.72,
-                "R2": 0.82,
-                "Training Time": "35 min"
-            },
-            "ChemBERTa": {
-                "RMSE": 0.65,
-                "R2": 0.87,
-                "Training Time": "25 min"
-            }
-        }
-
-        print("\n" + "=" * 70)
-        print("TRANSFER LEARNING COMPARISON (ILLUSTRATIVE VALUES)")
-        print("=" * 70)
-
-        print(
-            f"{'Strategy':<30} "
-            f"{'RMSE':<10} "
-            f"{'R2':<10} "
-            f"{'Training Time':<15}"
-        )
-
-        print("-" * 70)
-
-        for strategy, metrics in results.items():
-            print(
-                f"{strategy:<30} "
-                f"{metrics['RMSE']:<10.4f} "
-                f"{metrics['R2']:<10.4f} "
-                f"{metrics['Training Time']:<15}"
-            )
-
-        return results
-    ```
-
-### 6.8 Key takeaways
-
-Transfer learning is most valuable when the target dataset is small or noisy. In molecular machine
-learning, it can improve performance by reusing general chemical knowledge learned from larger
-datasets.
-
-Practical recommendations:
-
-* Use a **from-scratch model** as a baseline, so that any benefit from transfer is measurable.
-* Use **autoencoder transfer** when you have many unlabeled molecules.
-* Use **multi-task pre-training** when related molecular properties are available.
-* Use **ChemBERTa or similar transformer models** when working directly with SMILES strings.
-* Fine-tune with a smaller learning rate than when training from scratch.
-* Start with a frozen encoder, then unfreeze if validation performance stops improving.
-* Always compare against the baseline on a scaffold split: transfer learning can look impressive
-  under a random split while offering little benefit on genuinely novel chemistry.
-
-## 7. Complete Practical Exercise
-
-### 7.1 Problem: BBB Permeability Prediction
-
-**Background:**
-
-Blood–brain barrier (BBB) penetration is relevant to central nervous system drug discovery.
-Here, we predict logBB, the logarithm of the brain-to-blood concentration ratio at equilibrium.
-This concentration ratio is not the same as a direct permeability coefficient.
-
-**Dataset:**
-
-* Input: SMILES strings converted into Morgan fingerprints.
-* Target: continuous logBB values, or synthetic values when no CSV is available.
-* Split: approximately 70% training, 15% validation, and 15% test by unique SMILES.
-
-**Important:** The built-in synthetic dataset repeatedly samples only 20 distinct molecules.
-It illustrates the programming workflow but cannot establish predictive performance on
-unseen chemical space. For a scientific study, use measured values, more unique structures,
-and a split that matches the intended application (for example, scaffold-based validation).
-
-### 7.2 Full Pipeline
-
-??? note "Example"
-
-    ```python
-    # BBB permeability example
-
-    import time
-    import copy
     import numpy as np
     import pandas as pd
-    import matplotlib.pyplot as plt
-
     import torch
     import torch.nn as nn
-    import torch.optim as optim
-    from torch.utils.data import Dataset, DataLoader
 
-    from sklearn.model_selection import GroupShuffleSplit
-    from sklearn.ensemble import RandomForestRegressor
-    from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-
-    from rdkit import Chem
-    from rdkit.Chem import Descriptors
+    from rdkit import Chem, DataStructs
     from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
-    from rdkit import DataStructs
-    from tqdm import tqdm
+    from sklearn.model_selection import train_test_split
+    from torch.utils.data import DataLoader, TensorDataset
 
-
-    np.random.seed(42)
     torch.manual_seed(42)
+    # 1. Download public molecules. Only SMILES are used here.
+    url = (
+        "https://deepchemdata.s3-us-west-1.amazonaws.com/"
+        "datasets/delaney-processed.csv"
+    )
+    data = pd.read_csv(url)
+    smiles_list = data["smiles"].dropna().tolist()
 
-    # 1. DATA LOADING AND PREPROCESSING
+    generator = GetMorganGenerator(radius=2, fpSize=512)
+    features = []
+    seen = set()
 
-    def generate_synthetic_bbb_data(n_samples=2000, random_state=42):
-        """
-        Generate synthetic BBB permeability data.
+    for smiles in smiles_list:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            continue
+        canonical = Chem.MolToSmiles(mol, isomericSmiles=True)
+        if canonical in seen:
+            continue
+        seen.add(canonical)
+        fp = generator.GetFingerprint(mol)
+        array = np.zeros(512, dtype=np.float32)
+        DataStructs.ConvertToNumpyArray(fp, array)
+        features.append(array)
 
-        The synthetic logBB target is based on simple molecular descriptors:
-        higher logP increases BBB permeability, while higher TPSA and molecular
-        weight tend to reduce BBB permeability.
-        """
+    X = np.asarray(features, dtype=np.float32)
+    X_train, X_val = train_test_split(
+        X, test_size=0.2, random_state=42
+    )
 
-        rng = np.random.default_rng(random_state)
+    train_loader = DataLoader(
+        TensorDataset(torch.from_numpy(X_train)),
+        batch_size=64,
+        shuffle=True
+    )
+    val_tensor = torch.from_numpy(X_val)
 
-        templates = np.array([
-            "CCO",
-            "CC(C)O",
-            "CCCO",
-            "CC(C)CO",
-            "CCCCO",
-            "c1ccccc1",
-            "Cc1ccccc1",
-            "Oc1ccccc1",
-            "Nc1ccccc1",
-            "CC(=O)O",
-            "CC(=O)N",
-            "CCNC",
-            "CCN(C)C",
-            "O=C(O)c1ccccc1",
-            "Nc1ccc(O)cc1",
-            "CCOC(=O)c1ccccc1",
-            "CCN(CC)CC",
-            "CC(C)NCC(O)c1ccccc1",
-            "COc1ccccc1",
-            "CC(C)c1ccccc1"
-        ])
-
-        smiles_list = []
-        logbb_list = []
-
-        for _ in range(n_samples):
-            smiles = rng.choice(templates)
-            mol = Chem.MolFromSmiles(smiles)
-
-            if mol is None:
-                continue
-
-            mw = Descriptors.MolWt(mol)
-            logp = Descriptors.MolLogP(mol)
-            tpsa = Descriptors.TPSA(mol)
-            hbd = Descriptors.NumHDonors(mol)
-
-            logbb = (
-                0.35 * logp
-                - 0.015 * tpsa
-                - 0.002 * mw
-                - 0.20 * hbd
-                + rng.normal(0, 0.25)
-            )
-
-            logbb = np.clip(logbb, -3.0, 2.0)
-
-            smiles_list.append(smiles)
-            logbb_list.append(logbb)
-
-        return pd.DataFrame({
-            "SMILES": smiles_list,
-            "logBB": logbb_list
-        })
-
-
-    def load_bbb_data(filepath="bbb_permeability.csv"):
-        """
-        Load a BBB permeability dataset.
-
-        Expected columns:
-            SMILES, logBB
-        """
-
-        try:
-            df = pd.read_csv(filepath)
-            print(f"Loaded data from {filepath}")
-        except FileNotFoundError:
-            print("File not found. Generating synthetic BBB data...")
-            df = generate_synthetic_bbb_data(2000)
-
-        required_columns = {"SMILES", "logBB"}
-
-        if not required_columns.issubset(df.columns):
-            raise ValueError("Dataset must contain columns: SMILES and logBB")
-
-        # Convert malformed or missing target values to NaN before filtering.
-        df["logBB"] = pd.to_numeric(df["logBB"], errors="coerce")
-
-        valid_rows = []
-
-        for _, row in df.iterrows():
-            mol = Chem.MolFromSmiles(str(row["SMILES"]))
-
-            if mol is not None and np.isfinite(row["logBB"]):
-                valid_row = row.copy()
-                valid_row["SMILES"] = Chem.MolToSmiles(mol)
-                valid_rows.append(valid_row)
-
-        df = pd.DataFrame(valid_rows).reset_index(drop=True)
-
-        if df.empty:
-            raise ValueError("No molecules have both valid SMILES and finite logBB.")
-
-        print(f"Loaded {len(df)} valid molecules")
-        print(f"logBB range: [{df['logBB'].min():.2f}, {df['logBB'].max():.2f}]")
-
-        return df
-
-    # 2. FEATURE EXTRACTION
-
-    def compute_molecular_fingerprints(smiles_list, radius=2, n_bits=2048):
-        """
-        Compute Morgan fingerprints.
-
-        Output shape:
-            (number_of_molecules, n_bits)
-        """
-
-        generator = GetMorganGenerator(radius=radius, fpSize=n_bits)
-        fingerprints = []
-
-        for smiles in tqdm(smiles_list, desc="Computing fingerprints"):
-            mol = Chem.MolFromSmiles(str(smiles))
-
-            if mol is None:
-                raise ValueError(f"Invalid SMILES during fingerprinting: {smiles}")
-
-            fp = generator.GetFingerprint(mol)
-            fp_array = np.zeros(n_bits, dtype=np.float32)
-            DataStructs.ConvertToNumpyArray(fp, fp_array)
-
-            fingerprints.append(fp_array)
-
-        return np.asarray(fingerprints, dtype=np.float32)
-
-    # 3. DEEP LEARNING MODEL
-
-    class BBBPermeabilityModel(nn.Module):
-        """
-        Feedforward neural network for BBB permeability prediction.
-        """
-
-        def __init__(self, input_dim=2048):
+    # 2. Define encoder and decoder.
+    class FingerprintVAE(nn.Module):
+        def __init__(self, input_dim=512, hidden_dim=256, latent_dim=16):
             super().__init__()
-
-            self.network = nn.Sequential(
-                nn.Linear(input_dim, 512),
-                nn.BatchNorm1d(512),
+            self.encoder = nn.Sequential(
+                nn.Linear(input_dim, hidden_dim),
                 nn.ReLU(),
-                nn.Dropout(0.3),
-
-                nn.Linear(512, 256),
-                nn.BatchNorm1d(256),
+            )
+            self.mu = nn.Linear(hidden_dim, latent_dim)
+            self.logvar = nn.Linear(hidden_dim, latent_dim)
+            self.decoder = nn.Sequential(
+                nn.Linear(latent_dim, hidden_dim),
                 nn.ReLU(),
-                nn.Dropout(0.3),
-
-                nn.Linear(256, 128),
-                nn.BatchNorm1d(128),
-                nn.ReLU(),
-                nn.Dropout(0.2),
-
-                nn.Linear(128, 1)
+                nn.Linear(hidden_dim, input_dim),
             )
 
-            self._initialize_weights()
+        def encode(self, x):
+            h = self.encoder(x)
+            return self.mu(h), self.logvar(h)
 
-        def _initialize_weights(self):
-            for module in self.modules():
-                if isinstance(module, nn.Linear):
-                    nn.init.kaiming_normal_(
-                        module.weight,
-                        mode="fan_in",
-                        nonlinearity="relu"
-                    )
-                    nn.init.zeros_(module.bias)
+        def reparameterize(self, mu, logvar):
+            eps = torch.randn_like(mu)
+            return mu + torch.exp(0.5 * logvar) * eps
 
         def forward(self, x):
-            return self.network(x)
-
-
-    class BBBDataset(Dataset):
-        """
-        PyTorch dataset for BBB permeability prediction.
-        """
-
-        def __init__(self, features, labels):
-            self.features = torch.tensor(features, dtype=torch.float32)
-            self.labels = torch.tensor(labels, dtype=torch.float32).view(-1, 1)
-
-        def __len__(self):
-            return len(self.features)
-
-        def __getitem__(self, idx):
-            return self.features[idx], self.labels[idx]
-
-    # 4. TRAINING FUNCTION
-
-    def train_deep_learning_model(
-        X_train,
-        y_train,
-        X_val,
-        y_val,
-        num_epochs=100,
-        batch_size=64,
-        lr=1e-3,
-        patience=20
-    ):
-        """
-        Train the neural network model.
-        """
-
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        print(f"Using device: {device}")
-
-        train_dataset = BBBDataset(X_train, y_train)
-        val_dataset = BBBDataset(X_val, y_val)
-
-        if len(train_dataset) < 2:
-            raise ValueError("At least two training examples are needed for BatchNorm.")
-
-        batch_size = min(batch_size, len(train_dataset))
-
-        train_loader = DataLoader(
-            train_dataset,
-            batch_size=batch_size,
-            shuffle=True,
-            drop_last=(len(train_dataset) % batch_size == 1)
-        )
-
-        val_loader = DataLoader(
-            val_dataset,
-            batch_size=batch_size,
-            shuffle=False
-        )
-
-        model = BBBPermeabilityModel(input_dim=X_train.shape[1]).to(device)
-
-        criterion = nn.MSELoss()
-        optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-5)
-
-        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer,
-            mode="min",
-            patience=10,
-            factor=0.5
-        )
-
-        history = {
-            "train_loss": [],
-            "val_loss": [],
-            "val_rmse": [],
-            "val_mae": [],
-            "val_r2": []
-        }
-
-        best_val_loss = float("inf")
-        best_model_state = copy.deepcopy(model.state_dict())
-        patience_counter = 0
-
-        start_time = time.time()
-
-        for epoch in range(num_epochs):
-            model.train()
-            train_loss = 0.0
-            train_samples = 0
-
-            for batch_x, batch_y in train_loader:
-                batch_x = batch_x.to(device)
-                batch_y = batch_y.to(device)
-
-                optimizer.zero_grad()
-
-                predictions = model(batch_x)
-                loss = criterion(predictions, batch_y)
-
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-                optimizer.step()
-
-                train_loss += loss.item() * batch_x.size(0)
-                train_samples += batch_x.size(0)
-
-            train_loss /= train_samples
-
-            model.eval()
-            val_loss = 0.0
-            all_preds = []
-            all_labels = []
-
-            with torch.no_grad():
-                for batch_x, batch_y in val_loader:
-                    batch_x = batch_x.to(device)
-                    batch_y = batch_y.to(device)
-
-                    predictions = model(batch_x)
-                    loss = criterion(predictions, batch_y)
-
-                    val_loss += loss.item() * batch_x.size(0)
-
-                    all_preds.append(predictions.cpu().numpy())
-                    all_labels.append(batch_y.cpu().numpy())
-
-            val_loss /= len(val_loader.dataset)
-
-            all_preds = np.concatenate(all_preds).ravel()
-            all_labels = np.concatenate(all_labels).ravel()
-
-            val_rmse = np.sqrt(mean_squared_error(all_labels, all_preds))
-            val_mae = mean_absolute_error(all_labels, all_preds)
-            val_r2 = r2_score(all_labels, all_preds)
-
-            history["train_loss"].append(train_loss)
-            history["val_loss"].append(val_loss)
-            history["val_rmse"].append(val_rmse)
-            history["val_mae"].append(val_mae)
-            history["val_r2"].append(val_r2)
-
-            scheduler.step(val_loss)
-
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                best_model_state = copy.deepcopy(model.state_dict())
-                patience_counter = 0
-            else:
-                patience_counter += 1
-
-            if (epoch + 1) % 10 == 0:
-                current_lr = optimizer.param_groups[0]["lr"]
-
-                print(f"Epoch {epoch + 1}/{num_epochs}")
-                print(f"  Train Loss: {train_loss:.4f}")
-                print(
-                    f"  Val Loss: {val_loss:.4f}, "
-                    f"RMSE: {val_rmse:.4f}, "
-                    f"MAE: {val_mae:.4f}, "
-                    f"R²: {val_r2:.4f}, "
-                    f"LR: {current_lr:.2e}"
-                )
-
-            if patience_counter >= patience:
-                print(f"\nEarly stopping at epoch {epoch + 1}")
-                break
-
-        training_time = time.time() - start_time
-
-        model.load_state_dict(best_model_state)
-
-        torch.save(
-            {
-                "model_state_dict": best_model_state,
-                "input_dim": X_train.shape[1],
-                "best_val_loss": best_val_loss,
-                "history": history
-            },
-            "best_bbb_model.pth"
-        )
-
-        return model, history, training_time
-
-
-    # 5. RANDOM FOREST BASELINE
-
-    def train_random_forest_model(X_train, y_train, X_val, y_val):
-        """
-        Train a Random Forest baseline.
-        """
-
-        start_time = time.time()
-
-        rf_model = RandomForestRegressor(
-            n_estimators=500,
-            max_depth=20,
-            min_samples_split=5,
-            min_samples_leaf=2,
-            random_state=42,
-            n_jobs=-1
-        )
-
-        rf_model.fit(X_train, y_train)
-
-        train_pred = rf_model.predict(X_train)
-        val_pred = rf_model.predict(X_val)
-
-        train_rmse = np.sqrt(mean_squared_error(y_train, train_pred))
-        val_rmse = np.sqrt(mean_squared_error(y_val, val_pred))
-        val_mae = mean_absolute_error(y_val, val_pred)
-        val_r2 = r2_score(y_val, val_pred)
-
-        training_time = time.time() - start_time
-
-        print("\nRandom Forest Results:")
-        print(f"  Train RMSE: {train_rmse:.4f}")
-        print(f"  Val RMSE: {val_rmse:.4f}")
-        print(f"  Val MAE: {val_mae:.4f}")
-        print(f"  Val R²: {val_r2:.4f}")
-        print(f"  Training time: {training_time:.2f}s")
-
-        return rf_model, {
-            "train_rmse": train_rmse,
-            "val_rmse": val_rmse,
-            "val_mae": val_mae,
-            "val_r2": val_r2,
-            "time": training_time
-        }
-
-    # 6. EVALUATION AND VISUALIZATION
-
-    def evaluate_model(model, X_test, y_test, model_type="dl"):
-        """
-        Evaluate either a deep learning or Random Forest model.
-        """
-
-        if model_type == "dl":
-            device = next(model.parameters()).device
-            model.eval()
-
-            test_dataset = BBBDataset(X_test, y_test)
-            test_loader = DataLoader(test_dataset, batch_size=64, shuffle=False)
-
-            predictions = []
-
-            with torch.no_grad():
-                for batch_x, _ in test_loader:
-                    batch_x = batch_x.to(device)
-                    pred = model(batch_x)
-                    predictions.append(pred.cpu().numpy())
-
-            predictions = np.concatenate(predictions).ravel()
-
-        else:
-            predictions = model.predict(X_test)
-
-        rmse = np.sqrt(mean_squared_error(y_test, predictions))
-        mae = mean_absolute_error(y_test, predictions)
-        r2 = r2_score(y_test, predictions)
-
-        print("\nTest Set Evaluation:")
-        print(f"  RMSE: {rmse:.4f}")
-        print(f"  MAE: {mae:.4f}")
-        print(f"  R²: {r2:.4f}")
-
-        return predictions, {
-            "rmse": rmse,
-            "mae": mae,
-            "r2": r2
-        }
-
-
-    def visualize_results(y_true, y_pred_dl, y_pred_rf, history):
-        """
-        Visualize training curves and prediction quality.
-        """
-
-        fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-
-        axes[0, 0].plot(history["train_loss"], label="Train Loss")
-        axes[0, 0].plot(history["val_loss"], label="Validation Loss")
-        axes[0, 0].set_xlabel("Epoch")
-        axes[0, 0].set_ylabel("MSE Loss")
-        axes[0, 0].set_title("Training History")
-        axes[0, 0].legend()
-        axes[0, 0].grid(True)
-
-        axes[0, 1].plot(history["val_rmse"], label="Validation RMSE")
-        axes[0, 1].set_xlabel("Epoch")
-        axes[0, 1].set_ylabel("RMSE")
-        axes[0, 1].set_title("Validation RMSE")
-        axes[0, 1].legend()
-        axes[0, 1].grid(True)
-
-        axes[0, 2].plot(history["val_r2"], label="Validation R²")
-        axes[0, 2].set_xlabel("Epoch")
-        axes[0, 2].set_ylabel("R² Score")
-        axes[0, 2].set_title("Validation R²")
-        axes[0, 2].legend()
-        axes[0, 2].grid(True)
-
-        min_val = min(y_true.min(), y_pred_dl.min(), y_pred_rf.min())
-        max_val = max(y_true.max(), y_pred_dl.max(), y_pred_rf.max())
-
-        axes[1, 0].scatter(y_true, y_pred_dl, alpha=0.5)
-        axes[1, 0].plot([min_val, max_val], [min_val, max_val], "r--", lw=2)
-        axes[1, 0].set_xlabel("True logBB")
-        axes[1, 0].set_ylabel("Predicted logBB")
-        axes[1, 0].set_title("Deep Learning Predictions")
-        axes[1, 0].grid(True)
-
-        axes[1, 1].scatter(y_true, y_pred_rf, alpha=0.5)
-        axes[1, 1].plot([min_val, max_val], [min_val, max_val], "r--", lw=2)
-        axes[1, 1].set_xlabel("True logBB")
-        axes[1, 1].set_ylabel("Predicted logBB")
-        axes[1, 1].set_title("Random Forest Predictions")
-        axes[1, 1].grid(True)
-
-        residuals_dl = y_true - y_pred_dl
-        residuals_rf = y_true - y_pred_rf
-
-        axes[1, 2].hist(residuals_dl, bins=30, alpha=0.5, label="Deep Learning")
-        axes[1, 2].hist(residuals_rf, bins=30, alpha=0.5, label="Random Forest")
-        axes[1, 2].set_xlabel("Residual")
-        axes[1, 2].set_ylabel("Frequency")
-        axes[1, 2].set_title("Residual Distribution")
-        axes[1, 2].legend()
-        axes[1, 2].grid(True)
-
-        plt.tight_layout()
-        plt.savefig("bbb_prediction_results.png", dpi=150, bbox_inches="tight")
-        plt.show()
-
-
-    # 7. MAIN EXECUTION
-
-    def main():
-        print("=" * 70)
-        print("BBB PERMEABILITY PREDICTION PIPELINE")
-        print("=" * 70)
-
-        print("\n1. Loading data...")
-        df = load_bbb_data()
-
-        print("\n2. Splitting data...")
-
-        if df["SMILES"].nunique() < 3:
-            raise ValueError("Three data splits require at least three unique molecules.")
-
-        # Group by canonical SMILES to prevent the same structure from
-        # appearing in both training and held-out data.
-        first_split = GroupShuffleSplit(
-            n_splits=1, test_size=0.30, random_state=42
-        )
-        train_idx, temp_idx = next(
-            first_split.split(df, groups=df["SMILES"])
-        )
-        train_df = df.iloc[train_idx]
-        temp_df = df.iloc[temp_idx]
-
-        second_split = GroupShuffleSplit(
-            n_splits=1, test_size=0.50, random_state=42
-        )
-        val_idx, test_idx = next(
-            second_split.split(temp_df, groups=temp_df["SMILES"])
-        )
-        val_df = temp_df.iloc[val_idx]
-        test_df = temp_df.iloc[test_idx]
-
-        assert set(train_df["SMILES"]).isdisjoint(val_df["SMILES"])
-        assert set(train_df["SMILES"]).isdisjoint(test_df["SMILES"])
-        assert set(val_df["SMILES"]).isdisjoint(test_df["SMILES"])
-
-        print(f"  Train: {len(train_df)} molecules")
-        print(f"  Validation: {len(val_df)} molecules")
-        print(f"  Test: {len(test_df)} molecules")
-
-        print("\n3. Extracting Morgan fingerprints...")
-
-        X_train = compute_molecular_fingerprints(train_df["SMILES"].values)
-        X_val = compute_molecular_fingerprints(val_df["SMILES"].values)
-        X_test = compute_molecular_fingerprints(test_df["SMILES"].values)
-
-        y_train = train_df["logBB"].values.astype(np.float32)
-        y_val = val_df["logBB"].values.astype(np.float32)
-        y_test = test_df["logBB"].values.astype(np.float32)
-
-        print("\n4. Training deep learning model...")
-
-        dl_model, history, dl_time = train_deep_learning_model(
-            X_train,
-            y_train,
-            X_val,
-            y_val,
-            num_epochs=100,
-            batch_size=64,
-            lr=1e-3
-        )
-
-        print(f"  Deep learning training time: {dl_time:.2f}s")
-
-        print("\n5. Training Random Forest baseline...")
-
-        rf_model, rf_results = train_random_forest_model(
-            X_train,
-            y_train,
-            X_val,
-            y_val
-        )
-
-        print("\n6. Evaluating models on the test set...")
-
-        print("\nDeep Learning Model:")
-        dl_predictions, dl_metrics = evaluate_model(
-            dl_model,
-            X_test,
-            y_test,
-            model_type="dl"
-        )
-
-        print("\nRandom Forest Model:")
-        rf_predictions, rf_metrics = evaluate_model(
-            rf_model,
-            X_test,
-            y_test,
-            model_type="rf"
-        )
-
-        print("\n" + "=" * 70)
-        print("FINAL COMPARISON")
-        print("=" * 70)
-
-        print(f"{'Metric':<15} {'Deep Learning':<20} {'Random Forest':<20}")
-        print("-" * 55)
-        print(f"{'RMSE':<15} {dl_metrics['rmse']:<20.4f} {rf_metrics['rmse']:<20.4f}")
-        print(f"{'MAE':<15} {dl_metrics['mae']:<20.4f} {rf_metrics['mae']:<20.4f}")
-        print(f"{'R²':<15} {dl_metrics['r2']:<20.4f} {rf_metrics['r2']:<20.4f}")
-        print(f"{'Time':<15} {dl_time:<20.1f}s {rf_results['time']:<20.1f}s")
-
-        print("\n7. Generating visualizations...")
-        visualize_results(y_test, dl_predictions, rf_predictions, history)
-
-        print("\n" + "=" * 70)
-        print("PIPELINE COMPLETE")
-        print("=" * 70)
-
-        return {
-            "dl_model": dl_model,
-            "rf_model": rf_model,
-            "dl_metrics": dl_metrics,
-            "rf_metrics": rf_metrics,
-            "history": history
-        }
-
-
-    if __name__ == "__main__":
-        results = main()
-    ```
-
-## 8. Model Interpretation
-
-Model interpretation helps us understand what a trained model has learned, why it makes certain
-predictions, and whether it relies on chemically meaningful patterns. This is especially important
-in molecular machine learning, where predictions may guide experimental decisions.
-
-Interpretation methods can help answer questions such as:
-
-* Which molecular features most strongly influence a prediction?
-* Which atoms, fragments, or fingerprint bits are important?
-* Is the model using chemically reasonable information?
-* Are there signs of data leakage or spurious correlations?
-
-A note that applies throughout this section: the methods below were developed largely for
-continuous inputs such as images. Molecular fingerprints are **binary** vectors, $x_i \in \{0,
-1\}$, so a gradient $\partial f / \partial x_i$ describes an infinitesimal change that a binary
-feature cannot actually undergo. The attributions are therefore approximate, and this is one
-reason Integrated Gradients (Section 8.2), which measures the effect of turning a bit from 0 to
-1 along a full path, is often better suited to fingerprints than a plain local gradient.
-
-### 8.1 Gradient-based feature importance
-
-Gradient-based interpretation estimates how sensitive the model output is to each input feature.
-
-For an input vector $\mathbf{x}$ and model prediction $f(\mathbf{x})$, the gradient is:
-
-$$
-\frac{\partial f(\mathbf{x})}{\partial x_i}.
-$$
-
-A large gradient means that changing feature $x_i$ would strongly affect the prediction.
-
-A common attribution score is the gradient-times-input:
-
-$$
-\text{Importance}_i =
-\left|
-x_i \,
-\frac{\partial f(\mathbf{x})}{\partial x_i}
-\right|,
-$$
-
-which combines feature sensitivity with the actual feature value. For a binary fingerprint this
-has the convenient effect of assigning zero importance to absent bits, so only substructures that
-are actually present receive attribution. Note that the absolute value discards the **sign** of
-the attribution — whether a feature pushes the prediction up or down — which is often chemically
-informative; keeping the signed value is frequently more useful.
-
-Gradient-times-input has a known weakness: **saturation**. If the model's response to a feature
-has flattened (for example, past a ReLU threshold or in the tail of a sigmoid), the local
-gradient can be near zero even for a feature that is decisive for the prediction. Integrated
-Gradients addresses this directly.
-
-#### Gradient importance function
-
-??? note "Example"
-
-    ```python
-    import numpy as np
-    import torch
-    import matplotlib.pyplot as plt
-
-
-    def compute_gradient_importance(model, X, device=None):
-        """
-        Compute gradient-based feature importance (gradient x input).
-
-        Args:
-            model:   Trained PyTorch model.
-            X:       Input features, shape (num_samples, num_features).
-            device:  Device used for computation.
-
-        Returns:
-            importance: Array of shape (num_samples, num_features).
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        model.eval()
-
-        if isinstance(X, np.ndarray):
-            X_tensor = torch.tensor(X, dtype=torch.float32, device=device)
-        else:
-            X_tensor = X.detach().clone().float().to(device)
-
-        X_tensor.requires_grad_(True)
-
-        output = model(X_tensor)
-
-        # If model output has shape (batch_size, 1), flatten it.
-        output = output.view(output.shape[0], -1)
-
-        # For regression, use the first output dimension. For classification,
-        # select the logit of the class being explained instead.
-        selected_output = output[:, 0].sum()
-
-        model.zero_grad()
-        selected_output.backward()
-
-        gradients = X_tensor.grad.detach()
-
-        importance = torch.abs(gradients * X_tensor)
-
-        return importance.cpu().numpy()
-    ```
-
-#### Visualizing feature importance
-
-??? note "Example"
-
-    ```python
-    def visualize_feature_importance(
-        importance,
-        feature_names=None,
-        top_k=20,
-        save_path="feature_importance.png"
-    ):
-        """
-        Plot the top-k most important features averaged across samples.
-        """
-
-        avg_importance = np.mean(importance, axis=0)
-
-        top_k = min(top_k, len(avg_importance))
-        top_indices = np.argsort(avg_importance)[-top_k:][::-1]
-        top_scores = avg_importance[top_indices]
-
-        if feature_names is None:
-            top_labels = [f"Feature {idx}" for idx in top_indices]
-        else:
-            top_labels = [feature_names[idx] for idx in top_indices]
-
-        plt.figure(figsize=(10, 6))
-        plt.barh(range(top_k), top_scores)
-        plt.yticks(range(top_k), top_labels)
-        plt.xlabel("Average importance score")
-        plt.title(f"Top {top_k} most important features")
-        plt.gca().invert_yaxis()
-        plt.tight_layout()
-        plt.savefig(save_path, dpi=150)
-        plt.show()
-    ```
-
-Example:
-
-??? note "Example"
-
-    ```python
-    importance_scores = compute_gradient_importance(
-        model,
-        X_test
+            mu, logvar = self.encode(x)
+            z = self.reparameterize(mu, logvar)
+            logits = self.decoder(z)
+            return logits, mu, logvar
+
+    # Sum losses over bits/dimensions, then average per molecule.
+    def vae_loss(logits, x, mu, logvar, beta=1.0):
+        recon = nn.functional.binary_cross_entropy_with_logits(
+            logits, x, reduction="sum"
+        ) / x.size(0)
+        kl = -0.5 * torch.sum(
+            1 + logvar - mu.square() - logvar.exp()
+        ) / x.size(0)
+        return recon + beta * kl, recon, kl
+
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
     )
-
-    visualize_feature_importance(
-        importance_scores,
-        top_k=20
-    )
-    ```
-
-### 8.2 Integrated gradients
-
-Because of the saturation problem, a local gradient can understate the importance of a feature.
-**Integrated Gradients** addresses this by accumulating gradients along a straight path from a
-baseline input to the actual input, rather than evaluating the gradient only at the input point.
-
-For a feature $x_i$, the integrated gradient is:
-
-$$
-IG_i(\mathbf{x})
-=
-(x_i - x_i')
-\int_{\alpha=0}^{1}
-\frac{\partial f\left(\mathbf{x}' + \alpha(\mathbf{x}-\mathbf{x}')\right)}
-{\partial x_i}
-\, d\alpha
-$$
-
-where:
-
-* $\mathbf{x}$ is the real input,
-* $\mathbf{x}'$ is a baseline input,
-* $\alpha$ interpolates between the baseline and the input.
-
-For molecular fingerprints, an all-zero vector is a convenient computational baseline, but it
-does not necessarily represent a chemically valid molecule. Attributions therefore describe
-changes relative to this reference; they do not measure causal substructure contributions.
-
-Integrated Gradients satisfies the **completeness** axiom: the attributions sum to the difference
-in model output between the input and the baseline,
-
-$$
-\sum_i IG_i(\mathbf{x}) = f(\mathbf{x}) - f(\mathbf{x}').
-$$
-
-The equality holds for exact integration under the required smoothness conditions. Numerical
-approximations may differ; a large discrepancy suggests checking the implementation, model
-output selection, baseline, or number of integration steps.
-
-#### Integrated gradients function
-
-??? note "Example"
-
-    ```python
-    def integrated_gradients(
-        model,
-        X,
-        baseline=None,
-        steps=50,
-        device=None
-    ):
-        """
-        Compute Integrated Gradients for feature attribution.
-
-        Uses the midpoint Riemann rule, which approximates the path
-        integral more accurately than sampling the endpoints.
-
-        Args:
-            model:    Trained PyTorch model.
-            X:        Input features, shape (num_samples, num_features).
-            baseline: Baseline input. If None, uses zeros.
-            steps:    Number of interpolation steps.
-
-        Returns:
-            attributions: Array of feature attributions, same shape as X.
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        model.eval()
-
-        if isinstance(X, np.ndarray):
-            X_tensor = torch.tensor(X, dtype=torch.float32, device=device)
-        else:
-            X_tensor = X.detach().clone().float().to(device)
-
-        if baseline is None:
-            baseline_tensor = torch.zeros_like(X_tensor)
-        elif isinstance(baseline, np.ndarray):
-            baseline_tensor = torch.tensor(
-                baseline, dtype=torch.float32, device=device
-            )
-        else:
-            baseline_tensor = baseline.detach().clone().float().to(device)
-
-        total_gradients = torch.zeros_like(X_tensor)
-
-        # Midpoint Riemann sum: alpha at (k + 0.5) / steps
-        alphas = (torch.arange(steps, device=device) + 0.5) / steps
-
-        for alpha in alphas:
-            interpolated = baseline_tensor + alpha * (X_tensor - baseline_tensor)
-            interpolated.requires_grad_(True)
-
-            output = model(interpolated)
-            output = output.view(output.shape[0], -1)
-
-            selected_output = output[:, 0].sum()
-
-            model.zero_grad()
-            selected_output.backward()
-
-            total_gradients += interpolated.grad.detach()
-
-        avg_gradients = total_gradients / steps
-
-        attributions = (X_tensor - baseline_tensor) * avg_gradients
-
-        return attributions.detach().cpu().numpy()
-    ```
-
-A quick completeness check, useful during development:
-
-```python
-attr = integrated_gradients(model, X, steps=50)
-
-with torch.no_grad():
-    xt = torch.tensor(X, dtype=torch.float32,
-                      device=next(model.parameters()).device)
-    baseline = torch.zeros_like(xt)
-    delta = (model(xt) - model(baseline)).view(-1).cpu().numpy()
-
-# attr.sum(axis=1) should be close to delta
-print(np.abs(attr.sum(axis=1) - delta).max())
-```
-
-#### Explaining a molecular prediction
-
-This example explains a prediction from a fingerprint-based model.
-
-??? note "Example"
-
-    ```python
-    from rdkit import Chem, DataStructs
-    from rdkit.Chem import Draw
-    from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
-
-
-    def explain_prediction(
-        model,
-        smiles,
-        radius=2,
-        n_bits=2048,
-        method="integrated_gradients",
-        device=None
-    ):
-        """
-        Explain a single molecular prediction using fingerprint attributions.
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        mol = Chem.MolFromSmiles(smiles)
-
-        if mol is None:
-            raise ValueError(f"Invalid SMILES string: {smiles}")
-
-        generator = GetMorganGenerator(radius=radius, fpSize=n_bits)
-        fp = generator.GetFingerprint(mol)
-
-        X = np.zeros((1, n_bits), dtype=np.float32)
-        DataStructs.ConvertToNumpyArray(fp, X[0])
-
-        model.eval()
-
-        with torch.no_grad():
-            X_tensor = torch.tensor(X, dtype=torch.float32, device=device)
-            prediction = model(X_tensor).view(-1)[0].item()
-
-        if method == "integrated_gradients":
-            importance = integrated_gradients(
-                model, X, steps=50, device=device
-            )
-        elif method == "gradients":
-            importance = compute_gradient_importance(
-                model, X, device=device
-            )
-        else:
-            raise ValueError(
-                "method must be 'integrated_gradients' or 'gradients'"
-            )
-
-        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-
-        img = Draw.MolToImage(mol, size=(400, 400))
-        axes[0].imshow(img)
-        axes[0].axis("off")
-        axes[0].set_title(f"Prediction: {prediction:.3f}")
-
-        top_k = 30
-        scores = importance[0]
-        top_indices = np.argsort(np.abs(scores))[-top_k:][::-1]
-
-        axes[1].barh(range(top_k), scores[top_indices])
-        axes[1].set_yticks(range(top_k))
-        axes[1].set_yticklabels([f"Bit {i}" for i in top_indices])
-        axes[1].invert_yaxis()
-        axes[1].set_xlabel("Attribution score")
-        axes[1].set_title("Top fingerprint attributions")
-
-        plt.tight_layout()
-        plt.savefig("molecular_explanation.png", dpi=150)
-        plt.show()
-
-        return prediction, importance
-    ```
-
-**Important note.** Fingerprint bits are hashed, so a single high-importance bit may correspond to
-several different molecular fragments (a bit collision). To map a bit back to the substructures
-that set it, request the generator's bit information at fingerprint-generation time (the
-`AdditionalOutput` interface of `GetMorganGenerator`, which exposes the bit-to-atom-environment
-mapping) and highlight the corresponding atoms with `Draw.DrawMorganBit`. Without this, bit-level
-attributions can only be interpreted loosely.
-
-### 8.3 Activation maximization
-
-Activation maximization finds an input pattern that strongly activates a specific neuron. It is
-mainly a diagnostic tool.
-
-For a neuron activation $a_j(\mathbf{x})$, the objective is:
-
-$$
-\mathbf{x}^*
-=
-\arg\max_{\mathbf{x}} \; a_j(\mathbf{x}).
-$$
-
-For molecular fingerprints, the optimized input is a continuous vector and is not guaranteed to
-correspond to any valid molecule. This method should therefore be read as revealing an abstract
-feature pattern that a neuron responds to, not as generating a real chemical structure.
-
-#### Activation maximization function
-
-??? note "Example"
-
-    ```python
-    import torch.optim as optim
-
-
-    def activation_maximization(
-        model,
-        layer_name,
-        neuron_idx,
-        input_shape=(1, 2048),
-        iterations=500,
-        learning_rate=0.05,
-        device=None
-    ):
-        """
-        Find a fingerprint-like input that maximizes one neuron activation.
-
-        Args:
-            model:      Trained PyTorch model.
-            layer_name: Name of the layer to inspect. Use
-                        dict(model.named_modules()) to list valid names.
-            neuron_idx: Index of the neuron in the selected layer.
-
-        Returns:
-            optimized_input: NumPy array with shape input_shape.
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        model.eval()
-
-        modules = dict(model.named_modules())
-
-        if layer_name not in modules:
-            raise ValueError(
-                f"Layer '{layer_name}' not found. "
-                f"Available layers: {list(modules.keys())}"
-            )
-
-        activations = {}
-
-        def hook_fn(module, module_input, module_output):
-            activations["target"] = module_output
-
-        hook_handle = modules[layer_name].register_forward_hook(hook_fn)
-
-        optimized_input = torch.rand(
-            input_shape,
-            dtype=torch.float32,
-            device=device,
-            requires_grad=True
-        )
-
-        optimizer = optim.Adam([optimized_input], lr=learning_rate)
-
-        for iteration in range(iterations):
-            optimizer.zero_grad()
-
-            _ = model(optimized_input)
-
-            activation_tensor = activations["target"]
-
-            if activation_tensor.ndim == 2:
-                target_activation = activation_tensor[0, neuron_idx]
-            else:
-                target_activation = activation_tensor.flatten()[neuron_idx]
-
-            # Maximize activation by minimizing its negative.
-            loss = -target_activation
-
-            loss.backward()
-            optimizer.step()
-
-            # Constrain to the valid fingerprint range [0, 1].
-            with torch.no_grad():
-                optimized_input.clamp_(0.0, 1.0)
-
-            if (iteration + 1) % 100 == 0:
-                print(
-                    f"Iteration {iteration + 1}, "
-                    f"Activation: {target_activation.item():.4f}"
-                )
-
-        hook_handle.remove()
-
-        return optimized_input.detach().cpu().numpy()
-    ```
-
-Example:
-
-??? note "Example"
-
-    ```python
-    print(dict(model.named_modules()).keys())
-
-    optimal_fp = activation_maximization(
-        model,
-        layer_name="network.4",
-        neuron_idx=42,
-        input_shape=(1, 2048),
-        iterations=500
-    )
-
-    print("First 20 optimized values:")
-    print(optimal_fp[0, :20])
-
-    print("Number of active bits above 0.5:")
-    print(np.sum(optimal_fp > 0.5))
-    ```
-
-### 8.4 Attention visualization for SMILES models
-
-For sequence models with attention, we can inspect which SMILES tokens received the highest
-attention weights.
-
-Attention weights offer clues about which parts of a sequence the model drew on, but they should
-not be treated as definitive explanations. Attention is not, in general, a faithful account of
-feature importance: Jain and Wallace (2019) showed that very different attention distributions can
-yield the same prediction, so high attention does not reliably imply that a token was decisive.
-
-#### Attention visualization function
-
-??? note "Example"
-
-    ```python
-    def visualize_attention(
-        model,
-        smiles,
-        tokenizer,
-        max_length=100,
-        device=None,
-        save_path="attention_visualization.png"
-    ):
-        """
-        Visualize attention weights for an LSTM-attention SMILES model.
-
-        The model is expected to return:
-            prediction, attention_weights
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        model.eval()
-
-        tokens = tokenizer.tokenize(smiles)
-        encoded = tokenizer.encode(smiles, max_length=max_length)
-
-        X = torch.tensor([encoded], dtype=torch.long, device=device)
-
-        with torch.no_grad():
-            prediction, attention_weights = model(X)
-
-        attention = attention_weights[0].squeeze(-1).detach().cpu().numpy()
-
-        # Keep only real SMILES tokens, not padding.
-        attention = attention[:len(tokens)]
-
-        plt.figure(figsize=(max(8, len(tokens) * 0.4), 4))
-        plt.bar(range(len(tokens)), attention)
-        plt.xticks(range(len(tokens)), tokens, rotation=45)
-        plt.xlabel("SMILES token")
-        plt.ylabel("Attention weight")
-        plt.title(
-            f"Attention weights for {smiles}\n"
-            f"Prediction: {prediction.view(-1)[0].item():.3f}"
-        )
-        plt.tight_layout()
-        plt.savefig(save_path, dpi=150)
-        plt.show()
-
-        return prediction.view(-1)[0].item(), attention
-    ```
-
-Example:
-
-```python
-prediction, attention = visualize_attention(
-    model,
-    smiles="CC(=O)O",
-    tokenizer=tokenizer
-)
-```
-
-### 8.5 Practical interpretation guidelines
-
-Interpretation methods are useful, but they should be applied carefully.
-
-#### Good practices
-
-* Compare explanations across multiple molecules rather than trusting a single case.
-* Check whether important features make chemical sense.
-* Use several methods instead of relying on one explanation, and treat agreement between them as
-  more trustworthy than any single method.
-* Interpret fingerprint bits carefully, since hashed fingerprints can mix fragments.
-* Validate interpretations against domain knowledge.
-
-#### Common pitfalls
-
-* High attribution does not imply causality; it reflects the model's behavior, not the underlying
-  chemistry.
-* Attention weights are not guaranteed to be faithful explanations.
-* Activation-maximized fingerprints may not correspond to valid molecules.
-* Explanations can change when the model is retrained with a different random seed, so an
-  explanation that is unstable across seeds should not be over-interpreted.
-
-Model interpretation is best used as a tool for debugging, hypothesis generation, and scientific
-insight — not as definitive proof of chemical mechanism.
-
-## 9. Best Practices
-
-Training deep learning models for molecular prediction involves much more than selecting an
-architecture. Model performance, stability, reproducibility, and generalization depend heavily on
-good experimental practices.
-
-This section covers:
-
-* Hyperparameter optimization
-* Debugging strategies
-* Training diagnostics
-* Common failure modes
-* Practical recommendations for stable and reproducible experiments
-
-### 9.1 Hyperparameter optimization with Optuna
-
-Choosing good hyperparameters can dramatically improve model performance. Important
-hyperparameters include:
-
-* Learning rate
-* Batch size
-* Hidden layer size
-* Dropout rate
-* Weight decay
-* Number of layers
-
-Manual tuning is slow and often inefficient. Libraries such as Optuna automate the search using
-adaptive sampling and pruning strategies.
-
-#### Why use Optuna?
-
-Compared with grid search or random search, Optuna offers:
-
-* More efficient exploration of the hyperparameter space
-* Early stopping (pruning) of unpromising trials
-* Visualization tools
-* Automatic experiment tracking
-* Parallel optimization support
-
-Typical workflow:
-
-```text
-1. Define objective function
-2. Suggest hyperparameters
-3. Train model
-4. Evaluate validation metric
-5. Repeat for many trials
-6. Select best configuration
-```
-
-#### Optuna example
-
-??? note "Example"
-
-    ```python
-    import optuna
-    import torch
-    import torch.nn as nn
-    import torch.optim as optim
-
-    from torch.utils.data import DataLoader
-    from sklearn.metrics import mean_squared_error
-
-    # Optional visualization
-    from optuna.visualization import (
-        plot_optimization_history,
-        plot_param_importances
-    )
-
-
-    def objective(trial, X_train, y_train, X_val, y_val):
-        """
-        Objective function for Optuna hyperparameter optimization.
-
-        Returns the best validation loss reached during training, rather
-        than the loss at the final epoch, which may be worse if training
-        becomes unstable.
-        """
-
-        device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu"
-        )
-
-        # Hyperparameter search space
-        config = {
-            "hidden_dim_1": trial.suggest_int("hidden_dim_1", 256, 1024, step=128),
-            "hidden_dim_2": trial.suggest_int("hidden_dim_2", 128, 512, step=64),
-            "hidden_dim_3": trial.suggest_int("hidden_dim_3", 64, 256, step=64),
-            "dropout_rate": trial.suggest_float("dropout_rate", 0.1, 0.5),
-            "learning_rate": trial.suggest_float("learning_rate", 1e-5, 1e-2, log=True),
-            "batch_size": trial.suggest_categorical("batch_size", [32, 64, 128]),
-            "weight_decay": trial.suggest_float("weight_decay", 1e-6, 1e-3, log=True),
-        }
-
-        # Create model
-        model = MolecularFNN(
-            input_dim=X_train.shape[1],
-            hidden_dims=[
-                config["hidden_dim_1"],
-                config["hidden_dim_2"],
-                config["hidden_dim_3"]
-            ],
-            output_dim=1,
-            dropout_rate=config["dropout_rate"]
-        ).to(device)
-
-        # Data loaders
-        train_dataset = BBBDataset(X_train, y_train)
-        val_dataset = BBBDataset(X_val, y_val)
-
-        if len(train_dataset) < 2:
-            raise ValueError("At least two training examples are required.")
-
-        batch_size = min(config["batch_size"], len(train_dataset))
-
-        # Avoid only a final singleton batch when using BatchNorm1d.
-        train_loader = DataLoader(
-            train_dataset,
-            batch_size=batch_size,
-            shuffle=True,
-            drop_last=(len(train_dataset) % batch_size == 1)
-        )
-
-        val_loader = DataLoader(
-            val_dataset,
-            batch_size=config["batch_size"],
-            shuffle=False
-        )
-
-        optimizer = optim.Adam(
-            model.parameters(),
-            lr=config["learning_rate"],
-            weight_decay=config["weight_decay"]
-        )
-
-        criterion = nn.MSELoss()
-
-        num_epochs = 50
-        best_val_loss = float("inf")
-
-        for epoch in range(num_epochs):
-
-            # Training
-            model.train()
-
-            for batch_x, batch_y in train_loader:
-                batch_x = batch_x.to(device)
-                batch_y = batch_y.to(device)
-
-                optimizer.zero_grad()
-                predictions = model(batch_x)
-                loss = criterion(predictions, batch_y)
-                loss.backward()
-                optimizer.step()
-
-            # Validation (sample-weighted average)
-            model.eval()
-
-            val_loss = 0.0
-            val_samples = 0
-
-            with torch.no_grad():
-                for batch_x, batch_y in val_loader:
-                    batch_x = batch_x.to(device)
-                    batch_y = batch_y.to(device)
-
-                    predictions = model(batch_x)
-                    loss = criterion(predictions, batch_y)
-
-                    val_loss += loss.item() * batch_x.size(0)
-                    val_samples += batch_x.size(0)
-
-            val_loss /= val_samples
-            best_val_loss = min(best_val_loss, val_loss)
-
-            # Report intermediate result for pruning
-            trial.report(val_loss, epoch)
-
-            if trial.should_prune():
-                raise optuna.TrialPruned()
-
-        return best_val_loss
-    ```
-
-#### Running the optimization
-
-??? note "Example"
-
-    ```python
-    study = optuna.create_study(
-        direction="minimize",
-        pruner=optuna.pruners.MedianPruner(
-            n_startup_trials=5,
-            n_warmup_steps=10
-        )
-    )
-
-    study.optimize(
-        lambda trial: objective(trial, X_train, y_train, X_val, y_val),
-        n_trials=50,
-        timeout=7200
-    )
-
-    print("\nBest hyperparameters:")
-    for key, value in study.best_params.items():
-        print(f"  {key}: {value}")
-
-    print(f"\nBest validation loss: {study.best_value:.4f}")
-    ```
-
-**A note on the reported score.** `study.best_value` is the minimum validation loss over many
-trials. Because it is the best of many noisy evaluations on the same validation set, it is an
-optimistically biased estimate of true performance — some of that low value reflects luck in the
-search rather than genuine quality. The tuned configuration must therefore be retrained and
-reported on a **held-out test set** that took no part in the hyperparameter search.
-
-#### Visualization
-
-??? note "Example"
-
-    ```python
-    # Note: fig.write_image requires the `kaleido` package (pip install kaleido).
-
-    # Optimization history
-    fig1 = plot_optimization_history(study)
-    fig1.write_image("optimization_history.png")
-
-    # Parameter importance
-    fig2 = plot_param_importances(study)
-    fig2.write_image("parameter_importance.png")
-    ```
-
-These plots help identify:
-
-* Whether the optimization converged
-* Which hyperparameters matter most
-* Whether the search space should be adjusted
-
-#### Training and evaluating the final model
-
-Once the search is complete, rebuild the model with the best configuration, retrain it, and report
-its performance on the test set. Retraining on the combined training and validation data is common,
-since the validation set is no longer needed for model selection at this stage.
-
-??? note "Example"
-
-    ```python
-    best_config = study.best_params
-
-    import numpy as np
-    from sklearn.metrics import mean_absolute_error, r2_score
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    final_model = MolecularFNN(
-        input_dim=X_train.shape[1],
-        hidden_dims=[
-            best_config["hidden_dim_1"],
-            best_config["hidden_dim_2"],
-            best_config["hidden_dim_3"]
-        ],
-        output_dim=1,
-        dropout_rate=best_config["dropout_rate"]
-    ).to(device)
-
-    # Refit using all development data after hyperparameter selection.
-    X_fit = np.concatenate([X_train, X_val], axis=0)
-    y_fit = np.concatenate([y_train, y_val], axis=0)
-    fit_dataset = BBBDataset(X_fit, y_fit)
-    fit_batch_size = min(best_config["batch_size"], len(fit_dataset))
-    if fit_batch_size < 2:
-        raise ValueError("At least two fitting samples are required.")
-
-    fit_loader = DataLoader(
-        fit_dataset,
-        batch_size=fit_batch_size,
-        shuffle=True,
-        drop_last=(len(fit_dataset) % fit_batch_size == 1)
-    )
-    optimizer = optim.AdamW(
-        final_model.parameters(),
-        lr=best_config["learning_rate"],
-        weight_decay=best_config["weight_decay"]
-    )
-    criterion = nn.MSELoss()
-
-    # A fixed epoch budget is shown for simplicity. A separate
-    # validation procedure is needed to choose the optimal epoch count.
-    for epoch in range(50):
-        final_model.train()
-        for batch_x, batch_y in fit_loader:
-            batch_x, batch_y = batch_x.to(device), batch_y.to(device)
-            optimizer.zero_grad()
-            loss = criterion(final_model(batch_x), batch_y)
-            loss.backward()
-            optimizer.step()
-
-    # Evaluate the selected configuration ONCE on the untouched test set.
-    final_model.eval()
-    with torch.no_grad():
-        test_features = torch.tensor(
-            X_test, dtype=torch.float32, device=device
-        )
-        test_pred = final_model(test_features).cpu().numpy().ravel()
-
-    print(f"Test MAE:  {mean_absolute_error(y_test, test_pred):.4f}")
-    print(f"Test R²:   {r2_score(y_test, test_pred):.4f}")
-    ```
-
-#### Practical hyperparameter guidelines
-
-Typical starting ranges for molecular prediction tasks:
-
-| Hyperparameter   | Recommended range |
-| ---------------- | ----------------- |
-| Learning rate    | 1e-4 to 3e-3      |
-| Batch size       | 32 to 256         |
-| Dropout          | 0.1 to 0.5        |
-| Weight decay     | 1e-6 to 1e-3      |
-| Hidden size      | 128 to 1024       |
-| Number of layers | 2 to 6            |
-
-### 9.2 Pre-training diagnostics
-
-Before starting long training runs, verify that:
-
-* Data loading works correctly
-* Shapes are correct
-* The forward pass succeeds
-* Gradients are finite
-* Parameters update correctly
-
-A five-minute diagnostic check can save hours of debugging.
-
-#### Pre-training diagnostics function
-
-??? note "Example"
-
-    ```python
-    import copy
-
-
-    def pre_training_diagnostics(model, train_loader, device=None):
-        """
-        Run diagnostics before training.
-
-        The single optimizer step used to test the backward pass is
-        applied to a snapshot and then reverted, so this function does
-        not alter the model's parameters.
-        """
-
-        if device is None:
-            device = torch.device(
-                "cuda" if torch.cuda.is_available() else "cpu"
-            )
-
-        print("=" * 70)
-        print("PRE-TRAINING DIAGNOSTICS")
-        print("=" * 70)
-
-        model = model.to(device)
-
-        # 1. Data loading check
-        print("\n1. Data loading check:")
-
-        try:
-            batch_x, batch_y = next(iter(train_loader))
-            print(f"  X shape: {batch_x.shape}")
-            print(f"  Y shape: {batch_y.shape}")
-            print(f"  X range: [{batch_x.min():.4f}, {batch_x.max():.4f}]")
-            print(f"  Y range: [{batch_y.min():.4f}, {batch_y.max():.4f}]")
-            print(f"  NaN in X: {torch.isnan(batch_x).any().item()}")
-            print(f"  NaN in Y: {torch.isnan(batch_y).any().item()}")
-        except Exception as e:
-            print(f"  Data loading failed: {e}")
-            return False
-
-        # 2. Forward pass check
-        print("\n2. Forward pass check:")
-
-        try:
-            model.eval()
-            with torch.no_grad():
-                batch_x = batch_x.to(device)
-                output = model(batch_x)
-
-            print(f"  Output shape: {output.shape}")
-            print(f"  Output range: [{output.min():.4f}, {output.max():.4f}]")
-            print(f"  NaN in output: {torch.isnan(output).any().item()}")
-        except Exception as e:
-            print(f"  Forward pass failed: {e}")
-            return False
-
-        # 3. Backward pass check (non-destructive)
-        print("\n3. Backward pass check:")
-
-        # Snapshot parameters so the test step can be reverted
-        original_state = copy.deepcopy(model.state_dict())
-
-        try:
-            model.train()
-
-            batch_x = batch_x.to(device)
-            batch_y = batch_y.to(device)
-
-            criterion = nn.MSELoss()
-            optimizer = optim.Adam(model.parameters(), lr=0.001)
-
-            optimizer.zero_grad()
-            output = model(batch_x)
-            loss = criterion(output.reshape_as(batch_y), batch_y)
-            loss.backward()
-
-            print(f"  Loss: {loss.item():.6f}")
-            print(f"  Finite loss: {torch.isfinite(loss).item()}")
-
-            max_grad = 0.0
-            has_gradients = False
-
-            for param in model.parameters():
-                if param.grad is not None:
-                    has_gradients = True
-                    max_grad = max(max_grad, param.grad.abs().max().item())
-
-            print(f"  Gradients computed: {has_gradients}")
-            print(f"  Max gradient: {max_grad:.6f}")
-
-            optimizer.step()
-            print("  Optimizer step successful")
-
-        except Exception as e:
-            print(f"  Backward pass failed: {e}")
-            model.load_state_dict(original_state)
-            return False
-
-        # Restore the original parameters
-        model.load_state_dict(original_state)
-
-        # 4. Parameter check
-        print("\n4. Parameter statistics:")
-
-        total_params = sum(p.numel() for p in model.parameters())
-        trainable_params = sum(
-            p.numel() for p in model.parameters() if p.requires_grad
-        )
-
-        print(f"  Total parameters: {total_params:,}")
-        print(f"  Trainable parameters: {trainable_params:,}")
-
-        print("\n" + "=" * 70)
-        print("ALL CHECKS PASSED")
-        print("=" * 70)
-
-        return True
-    ```
-
-Usage:
-
-```python
-if pre_training_diagnostics(model, train_loader):
-    print("Ready to train.")
-```
-
-### 9.3 Common training problems and solutions
-
-Training neural networks can fail for many reasons. Understanding common failure modes is
-essential for efficient debugging.
-
-#### Troubleshooting guide
-
-| Problem                   | Symptoms                                      | Common causes                                               | Recommended solutions                                     |
-| ------------------------- | --------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **NaN loss**              | Loss becomes NaN                              | Learning rate too high, invalid inputs, exploding gradients | Lower learning rate, clip gradients, check for NaN values |
-| **Loss not decreasing**   | Training stagnates                            | Incorrect labels, poor normalization, model too small       | Normalize data, verify targets, increase capacity         |
-| **Overfitting**           | Training loss much lower than validation loss | Model too complex, insufficient regularization              | Add dropout, L2 regularization, early stopping            |
-| **Underfitting**          | Both losses remain high                       | Model too simple, insufficient training                     | Increase capacity, train longer                           |
-| **Unstable training**     | Large oscillations in loss                    | Learning rate too large, tiny batch size                    | Reduce learning rate, increase batch size                 |
-| **Slow training**         | Long epoch times                              | CPU bottleneck, inefficient data loading                    | Use GPU, enable workers, mixed precision                  |
-| **Poor test performance** | Good validation, poor test results            | Data leakage, distribution shift                            | Recheck splitting and preprocessing                       |
-| **Vanishing gradients**   | Tiny gradients                                | Deep networks, saturating activations                       | Use ReLU, residual connections, normalization             |
-| **Out-of-memory errors**  | CUDA OOM                                      | Large model or batch size                                   | Reduce batch size, gradient checkpointing                 |
-
-### 9.4 Single-step and single-batch debugging
-
-When training fails, isolating a single batch is often the fastest way to identify the problem.
-
-The most informative test is to **overfit a single batch**: train repeatedly on one batch and
-confirm that the loss drives close to zero. A correctly wired model with enough capacity can
-memorize a handful of examples almost perfectly. If it cannot, the problem lies in the model, loss,
-or optimizer wiring rather than in the data or the amount of training — which rules out a large
-class of bugs before any long run.
-
-#### Overfit a single batch
-
-??? note "Example"
-
-    ```python
-    def overfit_single_batch(
-        model,
-        batch_x,
-        batch_y,
-        criterion,
-        device=None,
-        steps=200,
-        lr=1e-3
-    ):
-        """
-        Train on one batch repeatedly. The loss should approach zero if
-        the model, loss, and optimizer are wired correctly.
-        """
-
-        if device is None:
-            device = next(model.parameters()).device
-
-        model = model.to(device)
-        batch_x = batch_x.to(device)
-        batch_y = batch_y.to(device)
-
-        optimizer = optim.Adam(model.parameters(), lr=lr)
-
+    model = FingerprintVAE().to(device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+
+    # 3. Train the VAE.
+    for epoch in range(25):
         model.train()
+        total = 0.0
 
-        for step in range(steps):
+        for (batch,) in train_loader:
+            batch = batch.to(device)
             optimizer.zero_grad()
-            output = model(batch_x)
-            loss = criterion(output.reshape_as(batch_y), batch_y)
+            logits, mu, logvar = model(batch)
+            loss, recon, kl = vae_loss(logits, batch, mu, logvar)
             loss.backward()
             optimizer.step()
+            total += loss.item() * batch.size(0)
 
-            if (step + 1) % 20 == 0:
-                print(f"Step {step + 1:>4}: loss = {loss.item():.6f}")
-
-        final_loss = loss.item()
-
-        if final_loss > 1e-2:
+        if (epoch + 1) % 5 == 0:
             print(
-                "\nWarning: the model could not overfit a single batch. "
-                "Check the model architecture, the loss function, the "
-                "learning rate, and the label alignment."
+                f"Epoch {epoch + 1:2d}: "
+                f"loss = {total / len(X_train):.3f}"
             )
 
-        return final_loss
+    # 4. Evaluate reconstruction on unseen fingerprints.
+    model.eval()
+    with torch.no_grad():
+        batch = val_tensor.to(device)
+        mu, logvar = model.encode(batch)
+        logits = model.decoder(mu)  # Deterministic reconstruction
+        _, recon, kl = vae_loss(logits, batch, mu, logvar)
+        probabilities = torch.sigmoid(logits)
+        reconstructed = (probabilities >= 0.5).float()
+        active = batch == 1
+        active_bit_recall = (
+            (reconstructed[active] == 1).float().mean().item()
+            if active.any() else float("nan")
+        )
+
+    print(f"Validation reconstruction BCE: {recon.item():.3f}")
+    print(f"Validation KL: {kl.item():.3f}")
+    print(f"Recall of active fingerprint bits: {active_bit_recall:.3f}")
+
+    # 5. Sample new bit vectors from the Gaussian prior.
+    with torch.no_grad():
+        z = torch.randn(4, 16, device=device)
+        sampled_logits = model.decoder(z)
+        sampled_probs = torch.sigmoid(sampled_logits)
+        sampled_bits = torch.bernoulli(sampled_probs)
+
+    print("Generated fingerprint matrix:", tuple(sampled_bits.shape))
+    print("Active bits per generated sample:", sampled_bits.sum(1).tolist())
     ```
 
-#### Training-step debugger
-
-For a detailed view of one step, the following inspects inputs, outputs, gradients, and the effect
-of a single update.
-
-??? note "Example"
-
-    ```python
-    def debug_training_step(model, batch_x, batch_y, criterion, optimizer):
-        """
-        Debug one complete training step.
-
-        Note: this call performs a real parameter update on the model.
-        """
-
-        print("\n" + "=" * 70)
-        print("DEBUGGING TRAINING STEP")
-        print("=" * 70)
-
-        # Input diagnostics
-        print("\n1. Input statistics")
-        print(f"  X shape: {batch_x.shape}")
-        print(f"  Y shape: {batch_y.shape}")
-        print(f"  X range: [{batch_x.min():.4f}, {batch_x.max():.4f}]")
-        print(f"  Y range: [{batch_y.min():.4f}, {batch_y.max():.4f}]")
-        print(f"  NaN in X: {torch.isnan(batch_x).any().item()}")
-        print(f"  NaN in Y: {torch.isnan(batch_y).any().item()}")
-
-        # Forward pass
-        print("\n2. Forward pass")
-        model.train()
-        optimizer.zero_grad()
-        output = model(batch_x)
-        print(f"  Output shape: {output.shape}")
-        print(f"  Output range: [{output.min():.4f}, {output.max():.4f}]")
-
-        # Loss
-        print("\n3. Loss")
-        loss = criterion(output.reshape_as(batch_y), batch_y)
-        print(f"  Loss: {loss.item():.6f}")
-
-        # Backward pass
-        print("\n4. Gradient statistics")
-        loss.backward()
-
-        for name, param in model.named_parameters():
-            if param.grad is not None:
-                grad_norm = param.grad.norm().item()
-                print(f"  {name:<30} gradient norm: {grad_norm:.6f}")
-
-        # Optimizer step
-        print("\n5. Optimizer step")
-        optimizer.step()
-        print("  Parameters updated")
-
-        # Loss after update, evaluated in eval mode so that dropout and
-        # BatchNorm randomness do not confound the comparison.
-        print("\n6. Post-update check")
-        model.eval()
-        with torch.no_grad():
-            new_output = model(batch_x)
-            new_loss = criterion(new_output.reshape_as(batch_y), batch_y)
-
-        print(f"  Previous loss: {loss.item():.6f}")
-        print(f"  New loss:      {new_loss.item():.6f}")
-
-        print("\n" + "=" * 70)
-    ```
-
-Usage:
-
-```python
-batch_x, batch_y = next(iter(train_loader))
-
-# Quick isolation test
-overfit_single_batch(model, batch_x, batch_y, nn.MSELoss())
-
-# Detailed one-step inspection
-debug_training_step(model, batch_x, batch_y, criterion, optimizer)
-```
-
-### 9.5 Recommended training workflow
-
-A reliable molecular deep learning workflow typically follows these steps:
-
-```text
-1. Verify data integrity
-2. Normalize inputs
-3. Run diagnostics
-4. Overfit a single batch to confirm the model can learn
-5. Train a small baseline model
-6. Tune hyperparameters
-7. Add regularization
-8. Monitor validation metrics
-9. Save best checkpoints
-10. Evaluate once on the held-out test set
-11. Interpret predictions
-```
-
-### 9.6 Reproducibility recommendations
-
-Scientific reproducibility is essential in molecular machine learning.
-
-Always:
-
-* Fix random seeds
-* Save model checkpoints
-* Save preprocessing parameters
-* Log hyperparameters
-* Track package versions
-* Use deterministic, saved train/validation/test splits
-
-Setting the three main random number generators is necessary but not sufficient for
-reproducibility on a GPU. Deterministic behavior additionally requires configuring the cuDNN
-backend and seeding the DataLoader workers.
-
-```python
-import os
-import random
-import numpy as np
-import torch
-
-
-def set_seed(seed=42):
-    os.environ["PYTHONHASHSEED"] = str(seed)
-
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-
-    # Make cuDNN deterministic (disables the autotuner)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-
-    # Stricter still: error out on any nondeterministic op.
-    # Some CUDA ops then require the environment variable
-    #   CUBLAS_WORKSPACE_CONFIG=:4096:8
-    # torch.use_deterministic_algorithms(True)
-
-
-def seed_worker(worker_id):
-    """Seed each DataLoader worker for reproducible shuffling."""
-    worker_seed = torch.initial_seed() % 2 ** 32
-    np.random.seed(worker_seed)
-    random.seed(worker_seed)
-
-
-set_seed(42)
-
-generator = torch.Generator()
-generator.manual_seed(42)
-
-# Pass these to every DataLoader that shuffles or uses workers
-train_loader = DataLoader(
-    train_dataset,
-    batch_size=64,
-    shuffle=True,
-    num_workers=4,
-    worker_init_fn=seed_worker,
-    generator=generator
-)
-```
-
-Two honest caveats. Enabling deterministic algorithms and disabling the cuDNN autotuner can slow
-training, so it is common to use them for final, reportable runs rather than during exploration.
-And exact bit-for-bit reproducibility is generally not guaranteed across different GPU models, CUDA
-versions, or library versions, so record the full environment alongside the seed.
-
-### 9.7 Final recommendations
-
-#### Start simple
-
-Before using advanced architectures:
-
-* Train a baseline feedforward network
-* Verify preprocessing
-* Confirm labels are correct
-* Ensure evaluation metrics make sense
-
-A simple working model is more valuable than a complex broken one.
-
-#### Monitor validation performance
-
-Never rely only on training loss. Always track:
-
-* Validation loss
-* MAE and RMSE
-* R² score
-* Learning curves
-
-#### Save intermediate results
-
-Save:
-
-* Best checkpoints
-* Training history
-* Hyperparameters
-* Predictions
-* Metrics
-
-This makes experiments reproducible and easier to debug.
-
-#### Use domain knowledge
-
-Good molecular machine learning combines:
-
-* Chemistry knowledge
-* Statistical reasoning
-* Deep learning expertise
-
-The best models are not only accurate, but also chemically meaningful and scientifically
-interpretable.
-
-## 10. Key Takeaways
-
-**Core Concepts:**
-
-### 1. **Deep Learning Advantages for Molecules**
-
-   - Learns useful representations from suitable molecular inputs
-   - Models complex nonlinear relationships between structure and properties
-   - Supports transfer learning and multi-task learning
-   - Can be effective when reliable, representative training data are available
-
-### 2. **Model Selection Guidelines**
-
-   - **Feedforward NN**: Useful for molecular descriptors and fixed-length fingerprints
-   - **1D CNN**: Learns local patterns in tokenized SMILES strings
-   - **LSTM/GRU**: Models sequential dependencies in SMILES strings
-   - **Multi-task learning**: Shares information across related endpoints
-   - **Transfer learning**: May help when labeled data are limited
-
-### 3. **Architecture Best Practices**
-
-   - Begin with a simple architecture and increase capacity only when justified
-   - Consider ReLU or related activations in hidden layers
-   - Use dropout, weight decay, or normalization when helpful
-   - Use Adam or AdamW as reasonable starting optimizers; tune the learning rate
-   - Monitor validation performance and consider early stopping
-
-### 4. **Training Strategies**
-
-   - Define independent train, validation, and test sets before fitting preprocessing
-   - Choose random, grouped, temporal, or scaffold splits based on the application
-   - Standardize continuous features and regression targets when appropriate
-   - Monitor task-specific metrics and use learning-rate scheduling if beneficial
-   - Select checkpoints using validation data; reserve test data for final evaluation
-
-### 5. **Performance Optimization**
-
-   - Compare neural networks with simple baselines, such as Random Forests
-   - Report measured improvements; no universal percentage gain is guaranteed
-   - Transfer and multi-task learning can help, but can also cause negative transfer
-   - Repeat experiments across seeds or splits when possible to assess variability
-
-### 6. **Hyperparameter Importance Ranking**
-
-   1. Learning rate (often influential)
-   2. Batch size
-   3. Number of layers and neurons
-   4. Dropout rate
-   5. Optimizer choice (Adam and AdamW are useful starting points)
-
-### 7. **Common Pitfalls to Avoid**
-
-   - Training without validation set
-   - Fitting preprocessing on validation or test data
-   - Ignoring overfitting signs
-   - Using too large learning rate
-   - Not checking for data leakage
-   - Forgetting to set model.eval() during inference
-
-### 8. **Model Interpretation Matters**
-
-   - Use gradient-based methods for feature importance
-   - Integrated gradients provide baseline-dependent attributions
-   - Attention weights do not automatically establish causal explanations
-   - Evaluate interpretation claims against chemistry and independent evidence
-
-### 9. **Production Considerations**
-
-   - Save model architecture and weights separately
-   - Version control for models and data
-   - Monitor model performance degradation over time
-   - Estimate uncertainty and flag out-of-distribution inputs where practical
-   - Document training procedures and hyperparameters
-
-### 10. **Research Directions**
-
-    - Graph Neural Networks for molecular and periodic crystal graphs
-    - 3D conformation-based models
-    - Active learning for efficient data collection
-    - Uncertainty quantification
-    - Explainable AI for drug discovery
-
-## 11. Resources
-
-### 11.1 Essential Papers
-
-**Deep Learning Fundamentals:**
-1. LeCun, Y., Bengio, Y., & Hinton, G. (2015). "Deep learning." *Nature*, 521(7553), 436-444.
-2. Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press.
-
-**Molecular Deep Learning:**
-3. Wu, Z., et al. (2018). "MoleculeNet: A benchmark for molecular machine learning." *Chemical Science*, 9(2), 513-530.
-4. Wen, M., et al. (2020). "Deep learning for molecular property prediction." *arXiv preprint* arXiv:2003.03167.
-5. Goh, G. B., et al. (2017). "Deep learning for computational chemistry." *Journal of Computational Chemistry*, 38(16), 1291-1307.
-
-**Architecture-Specific:**
-6. Gómez-Bombarelli, R., et al. (2018). "Automatic chemical design using a data-driven continuous representation of molecules." *ACS Central Science*, 4(2), 268-276.
-7. Zheng, S., et al. (2019). "Identifying structure–property relationships through SMILES syntax
-   analysis with self-attention mechanism." *Journal of Chemical Information and Modeling*, 59(2), 914–923.
-8. Chithrananda, S., et al. (2020). "ChemBERTa: Large-scale self-supervised pretraining for molecular property prediction." *arXiv preprint* arXiv:2010.09885.
-
-**Transfer Learning:**
-9. Hu, W., et al. (2020). "Strategies for pre-training graph neural networks." *ICLR 2020*.
-10. Ramsundar, B., et al. (2015). "Massively multitask networks for drug discovery." *arXiv preprint* arXiv:1502.02072.
-
-**Model Interpretation:**
-11. Sundararajan, M., et al. (2017). "Axiomatic attribution for deep networks." *ICML 2017*.
-12. Jiménez-Luna, J., et al. (2020). "Drug discovery with explainable artificial intelligence." *Nature Machine Intelligence*, 2(10), 573-584.
-
-### 11.2 Software Libraries
-
-**Deep Learning Frameworks:**
-
-- **PyTorch**: https://pytorch.org/ (Recommended for research)
-- **TensorFlow/Keras**: https://www.tensorflow.org/
-- **JAX**: https://github.com/google/jax (For advanced users)
-
-**Molecular Machine Learning:**
-
-- **DeepChem**: https://deepchem.io/ (Comprehensive molecular ML library)
-- **RDKit**: https://www.rdkit.org/ (Cheminformatics toolkit)
-- **Mordred**: https://github.com/mordred-descriptor/mordred (Molecular descriptors)
-- **ChemProp**: https://github.com/chemprop/chemprop (Message passing neural networks)
-
-**Model Interpretation:**
-
-- **Captum**: https://captum.ai/ (PyTorch interpretability)
-- **SHAP**: https://github.com/slundberg/shap (SHapley Additive exPlanations)
-- **LIME**: https://github.com/marcotcr/lime (Local interpretable model-agnostic explanations)
-
-**Hyperparameter Tuning:**
-
-- **Optuna**: https://optuna.org/ (Automated hyperparameter optimization)
-- **Ray Tune**: https://docs.ray.io/en/latest/tune/index.html (Scalable tuning)
-- **Weights & Biases**: https://wandb.ai/ (Experiment tracking)
-
-### 11.3 Datasets
-
-**Public Molecular Datasets:**
-
-1. **MoleculeNet**: Collection of datasets for molecular property prediction
-   - http://moleculenet.ai/
-
-2. **ZINC Database**: 230M purchasable compounds
-   - https://zinc.docking.org/
-
-3. **PubChem**: 100M+ compounds with biological activities
-   - https://pubchem.ncbi.nlm.nih.gov/
-
-4. **ChEMBL**: 2M+ bioactive molecules
-   - https://www.ebi.ac.uk/chembl/
-
-5. **Tox21**: Toxicity data for 12K compounds
-   - https://tripod.nih.gov/tox21/
-
-6. **BBBP (Blood-Brain Barrier Penetration)**: 2K molecules
-   - Part of MoleculeNet
-
-7. **ESOL (Solubility)**: 1K molecules with measured solubility
-   - https://pubs.acs.org/doi/10.1021/ci034243x
+The generated bit vectors are **not guaranteed to correspond to chemically valid molecules**.
+A Morgan fingerprint is a lossy and hashed description of local structure, so recovering a
+unique molecular graph from an arbitrary bit vector is generally not possible. Generating
+SMILES, SELFIES, molecular graphs, or atomic coordinates requires a different decoder and
+suitable validity checks.
+
+### 6.5 Exercises and Discussion
+
+**Exercise 1: Reconstruction and regularization.** Change the latent dimension from 16 to 2
+and compare the validation reconstruction loss. Next, try $\beta=0.1$ and $\beta=2$.
+Explain the effect on the reconstruction and KL terms, using the same data split.
+
+**Exercise 2: Sampling.** Generate 100 fingerprints from the trained VAE. Compare the
+average fraction of active bits with the corresponding value in the real dataset. Explain
+why matching bit frequencies alone is insufficient to establish chemical validity.
+
+**Exercise 3: Model selection.** Compare an ordinary deterministic autoencoder and a VAE
+with equal input and hidden dimensions. Discuss the differences between reconstruction,
+latent sampling, and use as a feature extractor for supervised prediction.
+
+## 7. Other Architectures and Learning Strategies (Brief Overview)
+
+This course focuses on four central model families: FNNs, CNNs, RNNs, and VAEs. Other methods
+are important but are introduced only to show where they fit in molecular and materials ML.
+
+### Graph Neural Networks
+
+**Graph neural networks (GNNs)** represent molecules as graphs with atoms as nodes and bonds
+as edges. Message-passing layers update an atom's representation using information from
+neighboring atoms. GNNs often provide a more natural treatment of molecular connectivity
+than CNNs or RNNs operating on linearized SMILES.
+
+### Transformers
+
+**Transformers** use self-attention to relate positions in a sequence. They are widely used
+for SMILES and protein language modeling and can serve as encoders or autoregressive generators.
+They generally require attention to data scale, pretraining, and computational cost.
+
+### Transfer Learning and Self-Supervised Learning
+
+**Transfer learning** starts with a model pre-trained on related data and adapts it to a new
+task, often using fewer labeled examples. **Self-supervised learning** constructs training
+signals from the input itself, such as masked-token prediction or molecular reconstruction.
+Pretraining helps when its learned features transfer to the new chemical problem; the gain
+must be verified experimentally rather than assumed.
+
+### Energy-Based Models and Restricted Boltzmann Machines
+
+**Energy-based models** assign an energy $E_{\theta}(\mathbf{x})$ to a configuration and
+use it to describe relative probability, often through
+
+$$
+p_{\theta}(\mathbf{x})
+=
+\frac{e^{-E_{\theta}(\mathbf{x})}}{Z_{\theta}}.
+$$
+
+A **Restricted Boltzmann Machine (RBM)** is a historical example with visible and hidden units
+and no connections within either layer. RBMs help explain early probabilistic deep learning,
+although VAEs and other modern generative approaches are more suitable here for an extended
+practical exercise.
+
+### Architectural Comparison
+
+| Model | Input example | Main strength | Important limitation |
+| --- | --- | --- | --- |
+| FNN | Morgan fingerprint or descriptors | Simple property-prediction baseline | Input features fixed in advance |
+| CNN | SMILES tokens, spectrum, image | Local pattern recognition and parallelization | Local receptive fields; SMILES ordering |
+| RNN | SMILES, process time series | Sequential context and variable-length inputs | Sequential computation and long-range optimization |
+| VAE | Fingerprint or other structured features | Probabilistic latent modeling and sampling | Decoded features may not be chemically valid |
+| GNN | Atom-bond graph | Direct use of molecular connectivity | Requires graph preparation and architecture choices |
+| Transformer | SMILES or protein sequence | Attention-based contextual representations | Compute and data requirements |
+
+### Suggested Final Assignment
+
+Choose a public molecular dataset, such as Delaney ESOL, and use a consistent training,
+validation, and test split. Train an FNN on Morgan fingerprints and one sequence model (CNN or
+RNN) on SMILES. Compare with a simple baseline, report MAE/RMSE or suitable classification
+metrics, and discuss leakage, duplicate molecules, model complexity, and uncertainty. As an
+optional extension, train a VAE on the training-set fingerprints and examine the learned
+latent distribution. Do not select architectures or hyperparameters using the final test set.
