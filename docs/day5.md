@@ -6,7 +6,7 @@ chemical structures, SMILES strings, molecular graphs, amino-acid sequences, and
 three-dimensional atomic coordinates. These methods help researchers propose new
 molecules, investigate structural alternatives, and design candidate proteins.
 
-This module introduces the mathematical foundations of generative modeling and connects
+This module introduces the basic principles of generative modeling and connects
 them to biomolecular structure prediction and design. We begin with probability
 distributions and sampling, then examine autoregressive models, variational autoencoders
 (VAEs), generative adversarial networks (GANs), diffusion models, and flow matching.
@@ -18,9 +18,6 @@ structure**. Nevertheless, a predictive system may contain a generative model in
 AlphaFold 2, AlphaFold 3, RFdiffusion, and SimpleFold provide useful examples of this
 distinction.
 
-The material is designed for approximately two days of instruction but follows one
-continuous sequence of topics. Equations use LaTeX syntax compatible with MathJax,
-and practical exercises appear in collapsible **Material for MkDocs** admonitions.
 
 ## Learning Objectives and Prerequisites
 
@@ -30,7 +27,8 @@ After completing this module, students should be able to:
 * Explain likelihood, latent variables, conditional distributions, and sampling.
 * Compare autoregressive models, VAEs, GANs, diffusion models, and flow matching.
 * Describe how geometric symmetries affect molecular structure generation.
-* Explain the different purposes of AlphaFold 2, AlphaFold 3, RFdiffusion, and SimpleFold.
+* Explain how AlphaFold evolved from predicting distances to generating atomic coordinates.
+* Compare the purposes of AlphaFold 3, RFdiffusion, and SimpleFold.
 * Interpret structural confidence estimates, including pLDDT, PAE, pTM, and ipTM.
 * Distinguish model confidence from accuracy, physical stability, and biological function.
 
@@ -53,43 +51,27 @@ optionally `torch`.
 ## 1. What Is a Generative Model?
 
 A **generative model** learns the statistical structure of a dataset and uses this
-information to produce new samples. Let the observations be drawn from an unknown data
-distribution,
+information to produce new samples. The goal is to learn a distribution
+$p_{\theta}(\mathbf{x})$ that approximates the distribution of the training data.
+Here, $\mathbf{x}$ represents a data example and $\theta$ represents the learned
+model parameters.
 
-$$
-\mathbf{x}\sim p_{\mathrm{data}}(\mathbf{x}).
-$$
-
-A probabilistic generative model seeks a parameterized approximation,
-
-$$
-p_{\theta}(\mathbf{x})\approx p_{\mathrm{data}}(\mathbf{x}),
-$$
-
-where $\theta$ represents model parameters learned from training data. Once trained, the
-model can generate a sample,
-
-$$
-\mathbf{x}_{\mathrm{new}}\sim p_{\theta}(\mathbf{x}).
-$$
-
-The result may differ from every training example while remaining consistent with patterns
-in the learned distribution. In practice, not all generative models provide a directly
-evaluable probability density: some define only a procedure for sampling.
+Think of a model trained on many molecular structures. Rather than memorizing them,
+it learns patterns shared by the examples and uses these patterns to generate other
+structures. Not all generative models provide a probability density that can be
+evaluated directly; some define only a procedure for sampling.
 
 For molecular applications, $\mathbf{x}$ might encode a molecular graph, a SMILES string,
 a protein sequence, or an array of atomic coordinates. Each representation brings its own
 constraints. A generated SMILES string must describe a valid molecular graph; a generated
 protein backbone must obey geometrical and stereochemical constraints.
 
+![neuron-perceptron](../images/generative-models.png){: style="width: 600px;"}
+
 ### Predictive and generative modeling
 
-A conventional supervised prediction model learns a relationship between features and a
-target,
-
-$$
-\hat y=f_{\theta}(\mathbf{x}).
-$$
+A conventional supervised prediction model learns a mapping from an input to a
+target, for example $\hat y=f_{\theta}(\mathbf{x})$.
 
 For example, a QSAR regressor maps molecular descriptors to predicted solubility. A
 generative model instead defines how to sample candidate objects. Conditional generative
@@ -108,27 +90,20 @@ scientific task through a generative mechanism.
 
 ## 2. Probability Distributions and Sampling
 
-For a discrete random variable, the probabilities of all possible outcomes must sum to
-one,
+A probability distribution describes which outcomes are possible and how likely
+they are. For discrete outcomes, their probabilities sum to one. For continuous
+values, the total area under the probability density is one.
 
-$$
-\sum_{\mathbf{x}}p_{\theta}(\mathbf{x})=1.
-$$
-
-For a continuous random variable, the probability density integrates to one,
-
-$$
-\int_{\mathbb{R}^{d}}p_{\theta}(\mathbf{x})\,d\mathbf{x}=1.
-$$
-
-**Sampling** means producing an observation according to such a distribution. A simple
-Gaussian distribution is written as
+**Sampling** means drawing observations according to such a distribution. A simple
+example is the Gaussian (normal) distribution,
 
 $$
 x\sim\mathcal{N}(\mu,\sigma^2),
 $$
 
-where $\mu$ is the mean and $\sigma$ is the standard deviation.
+where $\mu$ is the mean (the center of the distribution) and $\sigma$ is the
+standard deviation (its spread). Repeated draws from the same distribution need
+not give the same value.
 
 ??? note "Example: sampling from a Gaussian distribution"
 
@@ -156,7 +131,8 @@ where $\mu$ is the mean and $\sigma$ is the standard deviation.
 
 This is a sampling demonstration, not a **learned** generative model. Its value is to make
 clear what it means to draw multiple, nonidentical examples from one probability
-distribution.
+distribution. Try changing `mu`, `sigma`, and the number of samples. Compare the
+histogram with the printed sample mean and standard deviation.
 
 ## 3. Unconditional and Conditional Generation
 
@@ -197,72 +173,32 @@ might generate molecular structures conditioned on target solubility, selectivit
 transport characteristics. However, satisfying a predicted property target is not
 equivalent to identifying a practical engineering solution.
 
-A useful design problem combines a target property with constraints:
-
-$$
-\text{find }\mathbf{x}\quad\text{such that}\quad
-\hat f(\mathbf{x})\approx y_{\mathrm{target}},
-\qquad g_k(\mathbf{x})\leq 0.
-$$
-
-Here, $\hat f$ is a property predictor and $g_k$ represents constraints such as
-chemical validity, process compatibility, safety, or synthesizability. Generative
+A useful design problem combines a target property with constraints such as
+chemical validity, process compatibility, safety, and synthesizability. Generative
 models propose candidates; separate physical calculations, experiments, and
 engineering assessments are needed to determine whether they meet the requirements.
 
 ## 4. Latent Variables and Learned Representations
 
 A **latent variable** $\mathbf{z}$ is an internal variable that can capture variation in
-the data. A common starting choice is a standard multivariate normal distribution,
+the data. A common starting choice is to draw a vector of independent standard normal
+random numbers. A generator then transforms this latent input into a sample.
 
-$$
-\mathbf{z}\sim p(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I}).
-$$
-
-A generator can transform this latent input into a sample,
-
-$$
-\mathbf{x}=G_{\theta}(\mathbf{z}).
-$$
-
-In a probabilistic latent-variable model, the observed-data distribution may be written as
-
-$$
-p_{\theta}(\mathbf{x})
-=\int p_{\theta}(\mathbf{x}\mid\mathbf{z})p(\mathbf{z})\,d\mathbf{z}.
-$$
-
-A latent space is not necessarily a direct or interpretable coordinate system for physical
-properties. Its usefulness depends on the model architecture, training data, objective,
-and learned representations.
+Different latent vectors can lead to different outputs. For example, a molecular
+generator might map two nearby latent vectors to similar molecules, although this
+behavior is not guaranteed. The latent space is learned rather than defined as a list
+of physical properties, and individual dimensions need not have an obvious meaning.
 
 ## 5. Training Generative Models with Likelihood
 
 One way to train a probabilistic generative model is **maximum likelihood estimation**.
-Given $N$ independent observations
+The idea is to adjust the model parameters so that the observed training examples are
+assigned high probability (or high probability density for continuous data).
 
-$$
-\mathcal{D}=\{\mathbf{x}_1,\mathbf{x}_2,\ldots,\mathbf{x}_N\},
-$$
-
-the likelihood of the dataset is
-
-$$
-L(\theta)=\prod_{i=1}^{N}p_{\theta}(\mathbf{x}_i).
-$$
-
-Taking the logarithm transforms products into sums,
-
-$$
-\log L(\theta)=\sum_{i=1}^{N}\log p_{\theta}(\mathbf{x}_i).
-$$
-
-Training usually minimizes the **negative log-likelihood**,
-
-$$
-\mathcal{L}_{\mathrm{NLL}}(\theta)
-=-\frac{1}{N}\sum_{i=1}^{N}\log p_{\theta}(\mathbf{x}_i).
-$$
+In practice, we often minimize the **negative log-likelihood**: the negative average
+of the log probabilities or log densities assigned to the training examples. Taking
+the logarithm turns a product over examples into a sum and makes computation easier.
+A smaller loss means the model assigns higher likelihood to the observed data.
 
 Not every generative model uses this loss explicitly. VAEs optimize a likelihood-related
 lower bound, GANs use an adversarial objective, and diffusion/flow-matching models are
@@ -270,16 +206,12 @@ often trained with denoising or velocity-matching losses.
 
 ## 6. Autoregressive Models
 
-An autoregressive model generates a sequence one element at a time. For a sequence
-$\mathbf{x}=(x_1,\ldots,x_T)$, the chain rule gives
+An autoregressive model generates a sequence one element at a time. At each step,
+it estimates a probability distribution for the next element based on the elements
+already generated. It samples from this distribution and adds the result to the
+sequence. Repeating the procedure gives a complete sample.
 
-$$
-p_{\theta}(\mathbf{x})
-=\prod_{t=1}^{T}
-p_{\theta}(x_t\mid x_1,\ldots,x_{t-1}).
-$$
-
-For proteins, each $x_t$ may represent an amino-acid identity. The model predicts a
+For proteins, each element may represent an amino-acid identity. The model predicts a
 distribution over possible next residues, samples one, and repeats. Real protein language
 models use learned contextual representations and all 20 standard amino acids (plus any
 special tokens), not merely the identity of the previous residue.
@@ -314,42 +246,29 @@ special tokens), not merely the identity of the previous residue.
 
 This example is a **first-order Markov chain with hand-chosen probabilities**, not a
 trained protein language model. It illustrates the sampling process, but it does not
-produce validated biological sequences.
+produce validated biological sequences. Try changing one row of `transitions`
+(keeping its probabilities nonnegative and summing to one), and generate several
+sequences using different seeds. How do the residue patterns change?
 
 ## 7. Variational Autoencoders
 
-A **Variational Autoencoder (VAE)** combines a probabilistic encoder and a decoder. The
-encoder estimates a distribution over latent variables conditioned on an observation,
+A **Variational Autoencoder (VAE)** combines a probabilistic encoder and a decoder.
+Instead of assigning each input to a single latent vector, the encoder predicts a
+distribution of possible latent vectors, often described by a mean and a variance.
+A vector sampled from that distribution is passed to the decoder to reconstruct
+the input.
 
-$$
-q_{\phi}(\mathbf{z}\mid\mathbf{x}),
-$$
+Training balances two goals:
 
-while the decoder defines a distribution over reconstructed data,
+* **Reconstruction:** the decoder should recover the important features of the input.
+* **Regularization:** the encoder's latent distribution should stay reasonably close
+  to a simple reference distribution (the prior), usually a standard Gaussian.
 
-$$
-p_{\theta}(\mathbf{x}\mid\mathbf{z}).
-$$
-
-A VAE is commonly trained by maximizing the **evidence lower bound (ELBO)**,
-
-$$
-\mathcal{L}_{\mathrm{ELBO}}(\mathbf{x})
-=
-\mathbb{E}_{q_{\phi}(\mathbf{z}\mid\mathbf{x})}
-\left[\log p_{\theta}(\mathbf{x}\mid\mathbf{z})\right]
--
-D_{\mathrm{KL}}\!\left(
-q_{\phi}(\mathbf{z}\mid\mathbf{x})
-\middle\|
-p(\mathbf{z})
-\right).
-$$
-
-The first term rewards reconstruction quality; the Kullback–Leibler divergence encourages
-consistency between the learned approximate posterior and the chosen latent prior. After
-training, samples can be generated by drawing $\mathbf{z}$ from the prior and passing it
-through the decoder.
+The second goal is measured using the Kullback–Leibler (KL) divergence. Together,
+these terms form the evidence lower bound (ELBO). The regularization makes it
+possible to draw new latent vectors from the prior and decode them after training.
+Unlike a conventional autoencoder, the VAE is explicitly trained to support this
+sampling process.
 
 ```text
 Training:   molecule --> encoder --> latent z --> decoder --> reconstruction
@@ -361,25 +280,13 @@ of molecules and molecular structures.
 
 ## 8. Generative Adversarial Networks
 
-A **Generative Adversarial Network (GAN)** trains a generator $G_{\theta}$ against a
-discriminator $D_{\phi}$. The generator maps noise to candidate samples,
+A **Generative Adversarial Network (GAN)** trains two networks together: a generator
+and a discriminator. The generator transforms random noise into candidate samples,
+while the discriminator attempts to distinguish generated samples from real data.
 
-$$
-\mathbf{x}_{\mathrm{fake}}=G_{\theta}(\mathbf{z}),
-$$
-
-while the discriminator attempts to distinguish generated samples from real observations.
-The original minimax objective is
-
-$$
-\min_G\max_D\left[
-\mathbb{E}_{\mathbf{x}\sim p_{\mathrm{data}}}
-\log D(\mathbf{x})
-+
-\mathbb{E}_{\mathbf{z}\sim p(\mathbf{z})}
-\log\bigl(1-D(G(\mathbf{z}))\bigr)
-\right].
-$$
+The discriminator learns to recognize generated examples, and the generator learns
+to produce examples that the discriminator cannot easily distinguish from real ones.
+Once training is complete, the generator can be used without the discriminator.
 
 GAN training can generate realistic samples, but it can also suffer from instability or
 **mode collapse**, where the generator produces insufficient diversity. GANs are useful
@@ -392,36 +299,22 @@ A **diffusion model** learns to reverse a process that progressively corrupts da
 noise. It consists conceptually of a **forward noising process** and a learned **reverse
 generative process**.
 
-For a discrete-time Gaussian diffusion model, the forward transition is
+For a discrete-time Gaussian diffusion model, a noisy sample at step $t$ can be
+constructed directly from a clean example $\mathbf{x}_0$:
 
 $$
-q(\mathbf{x}_t\mid\mathbf{x}_{t-1})
-=\mathcal{N}\!\left(
-\sqrt{1-\beta_t}\,\mathbf{x}_{t-1},
-\beta_t\mathbf{I}
-\right),
-$$
-
-where $0<\beta_t<1$ controls the noise variance at step $t$. Define
-
-$$
-\alpha_t=1-\beta_t,
-\qquad
-\bar\alpha_t=\prod_{s=1}^{t}\alpha_s.
-$$
-
-The noisy sample at arbitrary step $t$ can be constructed directly from a clean example
-$\mathbf{x}_0$:
-
-$$
-\boxed{
 \mathbf{x}_t
 =\sqrt{\bar\alpha_t}\,\mathbf{x}_0
 +\sqrt{1-\bar\alpha_t}\,\boldsymbol\epsilon,
 \qquad
 \boldsymbol\epsilon\sim\mathcal{N}(\mathbf{0},\mathbf{I}).
-}
 $$
+
+Here, $\boldsymbol\epsilon$ is random Gaussian noise with one component for each
+data coordinate. The coefficient $\bar\alpha_t$ decreases from near one toward
+zero as the noise level increases. It controls how much of the original sample
+is retained. This particular equation is used in the Python exercises below;
+other diffusion models can use different noise schedules and parameterizations.
 
 When $\bar\alpha_t$ is near one, the sample remains close to the original data. When
 $\bar\alpha_t$ becomes small, the sample is dominated by noise.
@@ -438,26 +331,14 @@ noise.
 
 ### Noise-prediction and clean-sample objectives
 
-A common diffusion training strategy predicts the noise added at step $t$,
+A common diffusion training strategy is to select a clean example, add noise at a
+randomly chosen noise level, and ask the neural network to estimate the noise
+that was added. The network receives the noisy sample and its noise level.
+Training minimizes the mean squared difference between the true and predicted
+noise. Over many examples, the network learns patterns that distinguish data
+from random noise.
 
-$$
-\boldsymbol\epsilon_{\theta}(\mathbf{x}_t,t).
-$$
-
-The corresponding objective is
-
-$$
-\mathcal{L}_{\mathrm{noise}}
-=\mathbb{E}_{\mathbf{x}_0,t,\boldsymbol\epsilon}
-\left[
-\left\|
-\boldsymbol\epsilon-
-\boldsymbol\epsilon_{\theta}(\mathbf{x}_t,t)
-\right\|_2^2
-\right].
-$$
-
-An alternative is to predict the **clean sample** $\hat{\mathbf{x}}_0$ directly. This
+An alternative is to predict the **clean sample** directly. This
 distinction matters for AlphaFold 3: its diffusion module is trained to take noisy atomic
 coordinates and predict denoised coordinates, rather than being adequately described as an
 ordinary noise-prediction network.
@@ -474,10 +355,11 @@ ordinary noise-prediction network.
     clean = np.vstack([x0, x1])
 
     alpha_bar_values = [1.0, 0.8, 0.3, 0.01]
+    # Use the same noise realization to isolate the effect of alpha_bar.
+    noise = rng.normal(size=clean.shape)
     fig, axes = plt.subplots(1, 4, figsize=(14, 3.5), sharex=True, sharey=True)
 
     for ax, alpha_bar in zip(axes, alpha_bar_values):
-        noise = rng.normal(size=clean.shape)
         noisy = (
             np.sqrt(alpha_bar) * clean
             + np.sqrt(1.0 - alpha_bar) * noise
@@ -525,9 +407,10 @@ deliberately small and is **not** a molecular generator or an implementation of 
 
     # 2. Gaussian diffusion schedule
     T = 80
-    betas = torch.linspace(0.0005, 0.08, T)
+    betas = torch.linspace(0.0005, 0.12, T)
     alphas = 1.0 - betas
     alpha_bars = torch.cumprod(alphas, dim=0)
+    print(f"Final alpha_bar: {alpha_bars[-1].item():.4f}")
 
     # 3. Model input: [x_coordinate, y_coordinate, normalized_time]
     denoiser = nn.Sequential(
@@ -603,6 +486,10 @@ deliberately small and is **not** a molecular generator or an implementation of 
     plt.show()
     ```
 
+The final `alpha_bar` is close to zero, so the training distribution at the
+largest noise level is approximately Gaussian. This makes starting reverse
+sampling from Gaussian noise a reasonable approximation.
+
 The network sees many noisy versions of the training points. During generation, the
 learned noise estimates guide the reverse trajectory from random noise toward the data
 distribution. Exact agreement is not expected: the network is small and trained for a
@@ -611,27 +498,12 @@ distinction between **adding noise** and **learning how to generate**.
 
 ## 11. Three-Dimensional Molecular Representations
 
-For a molecule or protein with $N$ atoms, let the coordinates be collected in an $N\times
-3$ matrix,
+For a molecule or protein with $N$ atoms, the coordinates can be collected in an
+$N\times 3$ matrix $\mathbf{R}$. Each row contains the $x$, $y$, and $z$ coordinates
+of one atom.
 
-$$
-\mathbf{R}
-=
-\begin{bmatrix}
-\mathbf{r}_1^{\mathsf T}\\
-\mathbf{r}_2^{\mathsf T}\\
-\vdots\\
-\mathbf{r}_N^{\mathsf T}
-\end{bmatrix},
-\qquad
-\mathbf{r}_i=
-\begin{bmatrix}
-x_i\\y_i\\z_i
-\end{bmatrix}.
-$$
-
-Each row of $\mathbf{R}$ represents a point in three-dimensional space. Atomic coordinates
-preserve detailed geometry, but they also present challenges: meaningful molecular
+Atomic coordinates preserve detailed geometry, but they also present challenges:
+meaningful molecular
 structures occupy a tiny fraction of all possible coordinate arrays. Most arbitrary
 coordinate samples have unrealistic bond lengths, severe steric clashes, or incorrect
 stereochemistry.
@@ -643,36 +515,17 @@ interactions directly.
 
 ## 12. Geometric Symmetry: Invariance and Equivariance
 
-A molecule has no preferred absolute orientation or position. Suppose each coordinate is
-rotated by $\mathbf{Q}\in SO(3)$ and translated by $\mathbf{t}\in\mathbb{R}^3$:
+A molecule has no preferred absolute orientation or position. Rotating or translating
+it does not change its internal geometry. Two important consequences follow:
 
-$$
-\mathbf{r}_i'
-=\mathbf{Q}\mathbf{r}_i+\mathbf{t}.
-$$
+* **Invariance:** a scalar property, such as potential energy, should have the same
+  value before and after a global rotation or translation.
+* **Equivariance:** a coordinate prediction should move and rotate consistently with
+  the input structure. A predicted force should rotate with the molecule, but a
+  translation should not change the force vector.
 
-A scalar molecular quantity such as potential energy should be **invariant** under a
-global rigid transformation:
-
-$$
-E(\{\mathbf{Q}\mathbf{r}_i+\mathbf{t}\})
-=E(\{\mathbf{r}_i\}).
-$$
-
-A coordinate-valued prediction should transform **equivariantly**. For a mapping $f$ that
-outputs vectors,
-
-$$
-f(\{\mathbf{Q}\mathbf{r}_i+\mathbf{t}\})
-=\{\mathbf{Q}f_i(\mathbf{R})+\mathbf{t}\},
-$$
-
-when its outputs are positions. For a force predictor, the translation term is absent:
-
-$$
-\mathbf{F}_i(\{\mathbf{Q}\mathbf{r}_j+\mathbf{t}\})
-=\mathbf{Q}\mathbf{F}_i(\mathbf{R}).
-$$
+For example, rotating a protein by 90 degrees should not change its predicted
+energy, but it should rotate the predicted atomic forces by the same amount.
 
 These distinctions are central in geometry-based molecular machine learning. Importantly,
 **not every successful protein model hard-codes geometric equivariance into its neural
@@ -684,25 +537,20 @@ physical symmetry from the architectural mechanism used to learn or enforce it.
 ??? info "Advanced material: removing rigid-body degrees of freedom"
 
     A collection of $N$ points in three dimensions has $3N$ Cartesian coordinates.
-    Overall translation and rotation do not change internal geometry. One can
-    center a structure before comparing or perturbing it,
-
-    $$
-    \widetilde{\mathbf{r}}_i
-    =\mathbf{r}_i-\frac{1}{N}\sum_{j=1}^{N}\mathbf{r}_j.
-    $$
-
-    Centering removes global translation, but not rotational freedom. Shape
-    comparisons often additionally align two structures by finding a best-fit
-    rotation. The treatment of these degrees of freedom depends on the model
-    and its sampling procedure.
+    Overall translation and rotation do not change internal geometry. Centering a
+    structure (subtracting the mean position from each atom) removes translation,
+    but not rotational freedom. Shape comparisons often additionally align two
+    structures by finding a best-fit rotation. The treatment of these degrees of
+    freedom depends on the model and its sampling procedure.
 
 ## 13. Python Example: Noising the C$\alpha$ Coordinates of 3MUF
 
 The next exercise connects diffusion mathematics to protein structure. We extract the
 $C_\alpha$ coordinates of chain A from `3muf.pdb`, center and normalize them, and add
 Gaussian noise using the forward-diffusion equation. We then compare consecutive C$\alpha$
-distances before and after perturbation.
+distances before and after perturbation. Consecutive modeled atoms are not
+necessarily adjacent residues in the sequence if the experimental structure
+contains missing residues.
 
 This demonstration deliberately **does not produce valid protein conformations**: it
 applies generic Gaussian noise without a trained structural prior or stereochemical
@@ -731,12 +579,10 @@ constraints. The point is to visualize what a denoising model needs to learn.
     structure = PDBParser(QUIET=True).get_structure("3MUF", str(pdb_file))
     chain = structure[0]["A"]
 
-    residue_names = []
     coordinates = []
     for residue in chain:
         if not is_aa(residue, standard=True) or "CA" not in residue:
             continue
-        residue_names.append(residue.get_resname())
         coordinates.append(residue["CA"].get_coord())
 
     coordinates = np.asarray(coordinates, dtype=float)
@@ -762,8 +608,8 @@ constraints. The point is to visualize what a denoising model needs to learn.
     original_distances = np.linalg.norm(np.diff(coordinates, axis=0), axis=1)
     noisy_distances = np.linalg.norm(np.diff(noisy_coordinates, axis=0), axis=1)
 
-    print(f"Original mean consecutive CA distance: {original_distances.mean():.2f} Å")
-    print(f"Noisy mean consecutive CA distance:    {noisy_distances.mean():.2f} Å")
+    print(f"Original mean successive modeled CA distance: {original_distances.mean():.2f} Å")
+    print(f"Noisy mean successive modeled CA distance:    {noisy_distances.mean():.2f} Å")
 
     # 6. Plot an x-y projection, colored by residue index
     fig, axes = plt.subplots(1, 2, figsize=(11, 5))
@@ -811,51 +657,26 @@ $$
 If $\mathbf{x}_0$ is drawn from a simple distribution, integrating the learned vector
 field can produce a sample whose distribution resembles the training data at $t=1$.
 
-A generic flow-matching loss compares the learned velocity with a target field
-$\mathbf{u}_t$:
-
-$$
-\mathcal{L}_{\mathrm{FM}}
-=\mathbb{E}\left[
-\left\|
-\mathbf{v}_{\theta}(\mathbf{x}_t,t)
--\mathbf{u}_t
-\right\|_2^2
-\right].
-$$
+During training, the model learns the direction and speed at which a point should
+move at different positions and times. A simple teaching example connects a random
+point to a training point along a straight line. The velocity along that line
+provides a training target. At inference, following the learned velocity field
+gradually transforms random samples into data-like samples.
 
 Flow matching and diffusion are closely related areas of generative modeling, but they are
 not identical algorithms. Diffusion is commonly framed through stochastic noising and
 learned denoising, whereas flow matching learns a continuous transport vector field.
 Either approach may be made conditional on a molecular or protein context $\mathbf{c}$.
 
-??? info "Advanced material: conditional flow matching"
-
-    For a conditioned protein-structure problem, a flow-based model may learn
-
-    $$
-    \frac{d\mathbf{R}_t}{dt}
-    =\mathbf{v}_{\theta}(\mathbf{R}_t,t,\mathbf{c}),
-    $$
-
-    where $\mathbf{c}$ encodes sequence or other structural constraints. The
-    network must learn how conditioning information changes the trajectories
-    that lead to valid structures.
+For conditional flow matching, the velocity also depends on the input condition,
+such as a protein sequence. The same initial noise can then follow different
+trajectories depending on which sequence is supplied.
 
 ## 15. Protein Structure as a Learning Problem
 
-A protein sequence containing $L$ amino acids can be represented as
-
-$$
-S=(s_1,s_2,\ldots,s_L).
-$$
-
-A protein-structure prediction model uses sequence-derived information to estimate a
-three-dimensional structure,
-
-$$
-S\longrightarrow\widehat{\mathbf{R}}.
-$$
+A protein-structure prediction model uses an amino-acid sequence to estimate a
+three-dimensional structure. In simple terms, it maps the sequence to a set of
+atomic coordinates.
 
 In practice, the conditioning information may include multiple sequence alignments,
 structural templates, or information about other molecular components. Protein modeling
@@ -868,87 +689,223 @@ Protein folding is often illustrated as motion over a free-energy landscape. Dif
 conformations have different free energies, and stable or metastable conformational states
 may occupy distinct basins.
 
-For a conformation $\mathbf{R}$ at temperature $T$, the equilibrium probability density
-can be expressed schematically as
-
-$$
-p_{\mathrm{eq}}(\mathbf{R})
-=\frac{1}{Z}
-\exp\left[-\frac{F(\mathbf{R})}{k_{\mathrm B}T}\right],
-$$
-
-where $F(\mathbf{R})$ denotes an effective conformational free energy and $Z$ is the
-normalization constant. The expression illustrates a thermodynamic viewpoint; neither
-AlphaFold 2 nor AlphaFold 3 directly provides this equilibrium density in general.
+At thermal equilibrium, lower-free-energy conformations are more probable than
+higher-free-energy ones, with their relative populations depending on temperature.
+This is the idea behind the Boltzmann distribution. Neither AlphaFold 2 nor
+AlphaFold 3 directly provides these equilibrium populations in general.
 
 Because proteins fluctuate in solution, a single static structure is not a full
 description of protein dynamics. This distinction becomes particularly important when
 interpreting multiple samples from a generative structure model.
 
-## 16. AlphaFold 1: Learning Residue-Level Geometry
+## 16. AlphaFold: From Distance Prediction to Generative Structure Prediction
+
+AlphaFold has evolved from predicting geometrical restraints to predicting complete
+atomic structures. The three versions illustrate different ways of approaching the
+same general problem: determining how specified molecular components are arranged
+in three dimensions.
+
+### AlphaFold 1 (2018): Learning residue-level geometry
 
 AlphaFold 1 achieved a major advance in the CASP13 protein-structure prediction
-assessment. Rather than directly using the later diffusion paradigm, it learned
-geometrical information about relationships between residues. One important representation
-is a **distogram**, which describes a probability distribution over residue-pair
-distances.
+assessment. It predicted distributions over distances between pairs of residues
+(**distograms**). These predictions were converted into restraints or potentials
+used to optimize a three-dimensional protein structure. Predicting probabilities
+for distances is not the same as learning to sample complete structures.
 
-For a pair of residues $i$ and $j$ and distance bin $k$,
+### AlphaFold 2 (2021): Direct structure prediction
 
-$$
-p_{ij,k}
-=P\!\left(d_{ij}\in[b_k,b_{k+1})\mid\text{input features}\right).
-$$
+AlphaFold 2 introduced the **Evoformer**, which processes multiple sequence
+alignments (MSAs) and representations of residue pairs. An MSA aligns related
+protein sequences; patterns of correlated changes in these sequences can provide
+clues about residues that interact in the folded protein.
 
-This type of output is probabilistic, but **predicting a probability distribution over
-distances is not by itself the same as a generative model that samples complete protein
-structures**. The geometric predictions were used to guide the construction of a
-three-dimensional model.
-
-## 17. AlphaFold 2: A Structure-Prediction Architecture
-
-AlphaFold 2 introduced a substantially redesigned architecture that combines multiple
-sequence alignments, residue-pair information, optional structural templates, the
-**Evoformer**, and a geometry-aware **structure module**.
+A geometry-aware structure module converts the learned representations into
+coordinates using residue frames and side-chain torsion angles. Recycling feeds
+information from an earlier prediction back into the network to refine it.
 
 ```text
-Protein sequence
-       |
-       +--> sequence search / multiple sequence alignment
-       |
-       +--> optional structural templates
-       |
-       v
-  MSA and pair representations
-       |
-       v
-     Evoformer
-       |
-       v
-  Structure module
-       |
-       v
- Predicted 3D protein structure
+Sequence + MSA + optional templates
+                 |
+                 v
+             Evoformer
+                 |
+                 v
+           Structure module
+                 |
+                 v
+         Predicted 3D structure
 ```
 
-The Evoformer repeatedly updates the MSA and pair representations to capture evolutionary
-and structural relationships. The structure module produces a coordinate model using
-learned geometric information. Recycling can refine predictions by feeding previous
-results back into the model.
+AlphaFold 2 is primarily a structure predictor. Recycling refines a prediction,
+but it is not the learned denoising process used by a diffusion generator.
 
-### Why AlphaFold 2 is not usually classified as generative
+### AlphaFold 3 (2024): Conditional generative structure prediction
 
-AlphaFold 2 is primarily a conditional **structure predictor**. It does not generate
-structures by sampling a learned iterative diffusion process from coordinate noise.
-Although internal representations and the training procedure involve probabilistic ideas,
-its central inference task is to predict a structure corresponding to the supplied
-sequence and context.
+AlphaFold 3 extends structure prediction to complexes containing proteins, nucleic
+acids, small molecules, ions, and modified residues. Its two major architectural
+changes are the **Pairformer** and a **diffusion module** that directly generates
+atomic coordinates.
 
-This is a useful reminder that the presence of neural networks, attention, probability
-distributions, or random initialization does not automatically make an entire system a
-generative model.
+```text
+Protein / nucleic-acid / ligand / ion information
+                         |
+                         v
+                   Input features
+                (atoms and tokens)
+                         |
+                         v
+           MSA and template processing
+                         |
+                         v
+                Pairformer (trunk)
+             single + pair representations
+                         |
+                         v
+                Diffusion module <--- Random atomic coordinates
+                 (repeated denoising)
+                         |
+                         v
+              Predicted atomic structure
+                         |
+                         v
+                   Confidence head
+                 pLDDT, PAE, etc.
+```
 
-## 18. The AlphaFold 2 Ecosystem
+This diagram simplifies the information flow: the diffusion and confidence
+modules also receive features from the trunk, and recycling refines the trunk
+representations before coordinate sampling.
+
+#### 1. Input representation: atoms and tokens
+
+AlphaFold 3 needs a common representation for different types of molecules.
+A standard amino acid or nucleotide is generally represented by one **token**,
+whereas individual atoms serve as tokens for small molecules and modified
+residues. Input features encode atom identities, chemical bonds, and reference
+geometry where available.
+
+Tokens provide a coarser level at which the network can reason about the overall
+structure, while atom-level representations allow it to resolve local geometry.
+
+#### 2. Pairformer: learning the structural context
+
+The Pairformer replaces the Evoformer as the main processing block. AlphaFold 3
+still uses evolutionary information from MSAs where available, but a smaller MSA
+module transfers this information into the pair representation before the
+Pairformer. Templates can also contribute structural information.
+
+The Pairformer repeatedly updates two kinds of learned representations:
+
+* **Single representation:** information associated with each token.
+* **Pair representation:** information about relationships between pairs of tokens,
+  such as possible spatial interactions.
+
+For example, relationships between a ligand atom and several protein residues
+can help the model determine a plausible binding pose. Triangular updates allow
+the relationship between two tokens to be refined using information from a third
+token. This helps the network reason about geometrically consistent arrangements.
+
+The Pairformer does not itself produce the final coordinates. Its representations,
+together with the input features, provide the structural context for the diffusion
+module.
+
+#### 3. Diffusion module: generating atomic coordinates
+
+During training, Gaussian noise at different levels is added to known structures.
+The diffusion module learns to recover clean atomic positions given the noisy
+coordinates, the noise level, and the molecular context.
+
+A useful simplified description of the training input is
+
+$$
+\mathbf{R}_{\sigma}
+=\mathbf{R}_{\mathrm{clean}}+\sigma\boldsymbol\epsilon,
+$$
+
+where $\boldsymbol\epsilon$ is standard Gaussian noise and $\sigma$ controls its
+strength. AlphaFold 3 uses its own noise schedule and directly predicts denoised
+coordinates; the noise-prediction network in Section 10 illustrates a related
+but different training objective.
+
+The denoising network operates at two levels:
+
+* An atom-level encoder processes noisy atom positions and chemical features,
+  then aggregates information into tokens.
+* A token-level transformer uses the learned structural context to reason about
+  the overall arrangement, including long-range interactions.
+* An atom-level decoder maps the updated representations back to denoised atomic
+  coordinates.
+
+At high noise levels, learning to denoise requires knowledge of the broad
+arrangement of the molecular system. At low noise levels, the model learns more
+about local features such as bond geometry and stereochemistry.
+
+Unlike AlphaFold 2, this module works directly with Cartesian coordinates rather
+than constructing coordinates from amino-acid-specific frames and torsion angles.
+This makes it easier to accommodate chemically diverse molecules. The diffusion
+module does not enforce rotation equivariance through explicit equivariant layers;
+random rotations and translations are used in training to help it learn the
+appropriate geometric behavior.
+
+#### 4. Inference: from noise to a structure
+
+Once the model is trained, the clean structure is no longer supplied. Instead:
+
+1. The input molecular system is encoded into learned representations.
+2. The initial atomic coordinates are sampled from a Gaussian distribution.
+3. The diffusion module estimates cleaner coordinates using the molecular context.
+4. A sampling algorithm updates the coordinates and reduces the noise level.
+5. The process repeats until a candidate structure is obtained.
+
+The same trained denoising network is used at successive noise levels.
+The number and identities of the atoms are determined by the input molecular
+system; the diffusion process generates their spatial arrangement.
+
+The confidence head evaluates candidate structures using the predicted coordinates
+and learned representations. Its scores, such as pLDDT and PAE, help assess and
+rank predictions, rather than establish their physical stability.
+
+### What makes AlphaFold 3 generative?
+
+AlphaFold 3 learns a procedure for sampling atomic coordinates conditioned on the
+specified molecular system. Schematically, this can be written as
+
+$$
+\mathbf{R}\sim p_{\theta}(\mathbf{R}\mid\mathbf{c}),
+$$
+
+where $\mathbf{c}$ includes the molecular identities, sequences, and other context.
+The model need not provide an explicit, evaluable probability density to sample
+from it.
+
+For the same input, different initial random coordinates or sampling trajectories
+can lead to different structural predictions. This is the key difference from
+the direct structure-prediction mechanism of AlphaFold 2.
+
+Nevertheless, **AlphaFold 3 is a structure-prediction system with a conditional
+generative mechanism**, not a model that invents new protein sequences or ligand
+identities. RFdiffusion, discussed in Section 17, uses a related generative principle for
+a different scientific task: proposing new protein backbones.
+
+### Important limitations
+
+Multiple samples produced with different random seeds should **not** automatically be
+interpreted as a Boltzmann-weighted or equilibrium conformational ensemble. AlphaFold 3
+primarily models structures represented in its training data, and its authors explicitly
+caution that repeated sampling does not recover the physical solution ensemble. Generated
+structures may also be confidently ordered in regions that are actually disordered, or may
+miss biologically relevant conformational states.
+
+Consequently, generative sampling must be distinguished from molecular dynamics,
+statistical-mechanical sampling, and experimental characterization of conformational
+distributions.
+
+For the original architecture, see Figures 1 and 2 of
+[Abramson et al. (2024)](https://doi.org/10.1038/s41586-024-07487-w) and the
+[EMBL-EBI AlphaFold 3 training materials](https://www.ebi.ac.uk/training/online/courses/alphafold/alphafold-3-and-alphafold-server/introducing-alphafold-3/how-does-alphafold-3-work/).
+
+### The AlphaFold 2 ecosystem
 
 **ColabFold** makes AlphaFold-style structure prediction more accessible and uses MMseqs2
 for rapid homology searches. It is well suited for notebook demonstrations and workflows
@@ -970,7 +927,7 @@ diffusion generator.
 These tools expand the use cases of AlphaFold 2, but should be distinguished from methods
 specifically trained for generative structure sampling.
 
-## 19. RFdiffusion: Generative Design of Protein Backbones
+## 17. RFdiffusion: Generative Design of Protein Backbones
 
 **RFdiffusion** provides a direct example of generative modeling for proteins. It adapts
 the RoseTTAFold structure-prediction framework to a diffusion process capable of sampling
@@ -980,15 +937,9 @@ During training, protein structures are corrupted by noise. The model learns to 
 these representations and, during generation, begins from random structural states and
 constructs protein-like backbones iteratively.
 
-A schematic conditional sampling task is
-
-$$
-\mathbf{R}_{\mathrm{new}}
-\sim p_{\theta}(\mathbf{R}\mid\mathbf{c}),
-$$
-
-where the condition $\mathbf{c}$ could specify a target-binding surface, a structural
-motif, a topology, or symmetry requirements.
+The condition could specify a target-binding surface, a structural motif, a
+topology, or symmetry requirements. The model samples a backbone that is
+compatible with the condition rather than predicting the fold of a fixed sequence.
 
 ```text
 Noise + optional design constraints
@@ -1016,78 +967,7 @@ RFdiffusion therefore illustrates a different scientific objective from conventi
 AlphaFold structure prediction: instead of asking how a **specified protein sequence**
 folds, it can propose a **new structural design** compatible with chosen constraints.
 
-## 20. AlphaFold 3: Conditional Generative Structure Prediction
-
-**AlphaFold 3** extends structure prediction to complexes containing proteins, nucleic
-acids, small molecules, ions, and modified residues. It introduces major changes to the
-AlphaFold 2 architecture, including the **Pairformer** and a **diffusion-based structure
-module** that operates on atomic coordinates.
-
-The Pairformer processes representations of molecular tokens and their relationships. The
-diffusion module receives noisy atomic positions together with the representations
-produced by the preceding network and iteratively predicts denoised coordinates.
-
-```text
-Protein / nucleic-acid / ligand / ion information
-                         |
-                         v
-                  Input features
-                         |
-                         v
-                    Pairformer
-                         |
-                         v
-          Conditional atomic structure model
-                         +
-                 Noisy coordinates
-                         |
-                         v
-              Iterative denoising
-                         |
-                         v
-             Predicted biomolecular complex
-```
-
-The model can be understood schematically as learning a conditional distribution
-
-$$
-p_{\theta}(\mathbf{R}\mid\mathbf{c}),
-$$
-
-where $\mathbf{R}$ denotes atomic coordinates and $\mathbf{c}$ captures sequence,
-molecular identities, and other context. Inference uses random initialization followed by
-recurrent denoising to produce a structural prediction.
-
-### What makes AlphaFold 3 generative?
-
-AlphaFold 3 has a **generative coordinate-production mechanism**: its diffusion module can
-sample a three-dimensional structure conditioned on the specified molecular system. Its
-scientific purpose, however, is primarily **conditional biomolecular structure
-prediction**, not unrestricted invention of new protein sequences.
-
-This distinction can be summarized by the different questions the models answer:
-
-**AlphaFold 2:** What structure is associated with this protein sequence?
-
-**AlphaFold 3:** What joint atomic structure is compatible with these biomolecular
-components and their context, using diffusion-based coordinate generation?
-
-**RFdiffusion:** What new protein backbone could satisfy these design constraints?
-
-### Important limitations
-
-Multiple samples produced with different random seeds should **not** automatically be
-interpreted as a Boltzmann-weighted or equilibrium conformational ensemble. AlphaFold 3
-primarily models structures represented in its training data, and its authors explicitly
-caution that repeated sampling does not recover the physical solution ensemble. Generated
-structures may also be confidently ordered in regions that are actually disordered, or may
-miss biologically relevant conformational states.
-
-Consequently, generative sampling must be distinguished from molecular dynamics,
-statistical-mechanical sampling, and experimental characterization of conformational
-distributions.
-
-## 21. SimpleFold and Flow-Based Protein Structure Prediction
+## 18. SimpleFold and Flow-Based Protein Structure Prediction
 
 **SimpleFold** is a protein-folding approach that uses a generative **flow-matching
 objective** with general-purpose transformer blocks. In contrast to architectures centered
@@ -1095,15 +975,10 @@ on specialized pair-representation and triangular-update machinery, SimpleFold e
 whether a comparatively general transformer design can perform competitive structure
 prediction through a learned generative flow.
 
-A conceptual conditional flow for protein coordinates can be written as
-
-$$
-\frac{d\mathbf{R}_t}{dt}
-=\mathbf{v}_{\theta}(\mathbf{R}_t,t,S),
-$$
-
-where $S$ is the protein sequence. Samples are transported along a learned trajectory
-toward protein-like coordinates that agree with the conditioning information.
+Starting from random coordinates, SimpleFold learns how to move atoms toward
+a plausible protein structure. The supplied sequence guides the direction of
+this movement. Integrating the learned velocity field produces a structural
+sample.
 
 SimpleFold is a useful comparison to AlphaFold 3 because it demonstrates that
 **conditional generative structure prediction** need not be implemented only through
@@ -1124,38 +999,32 @@ This classification describes the main scientific roles of the systems and shoul
 interpreted as implying that all their architectures or sampling objectives are
 equivalent.
 
-## 22. Protein-Structure Prediction and Protein Design
+## 19. Protein-Structure Prediction and Protein Design
 
 Several related tasks are often grouped together under the broad term **protein
 modeling**, but they involve different inputs and outputs.
 
 **Structure prediction** seeks the structure corresponding to a sequence and relevant
-context,
-
-$$
-S\longrightarrow\widehat{\mathbf{R}}.
-$$
+context.
 
 **Inverse folding or sequence design** seeks sequences compatible with a desired
-structure,
-
-$$
-\mathbf{R}_{\mathrm{target}}\longrightarrow S_{\mathrm{candidate}}.
-$$
+structure.
 
 **De novo backbone generation** produces a new structural candidate from a learned model,
-often conditioned on a functional motif or target,
+often conditioned on a functional motif or target.
 
-$$
-\mathbf{z},\mathbf{c}\longrightarrow\mathbf{R}_{\mathrm{new}}.
-$$
+```text
+Structure prediction:    sequence + context --> structure
+Inverse folding:         target structure   --> candidate sequence
+Backbone generation:     noise + constraints --> new backbone
+```
 
 An end-to-end design workflow might therefore involve backbone generation, sequence
 assignment, structural validation, and experimental assessment. A model that predicts the
 structure of a proposed sequence may be very useful in such a workflow without itself
 being the generator of the sequence or backbone.
 
-## 23. Evaluating Predictive and Generative Protein Models
+## 20. Evaluating Predictive and Generative Protein Models
 
 The evaluation of structure-prediction models and generative-design models overlaps, but
 their main questions differ. In prediction, we may ask whether the proposed coordinates
@@ -1198,21 +1067,13 @@ reference, typically an experimentally determined structure. It is distinct from
 
 The **local distance difference test (lDDT)** assesses whether local interatomic
 distances are preserved in the prediction. Unlike RMSD, it does not require global
-superposition. A simplified $C_\alpha$-based expression is
+superposition.
 
-$$
-\mathrm{lDDT}_{C\alpha}
-=\frac{1}{4|\mathcal{P}|}
-\sum_{(i,j)\in\mathcal{P}}
-\sum_{\delta\in\{0.5,1,2,4\}\,\mathrm{\AA}}
-\mathbb{1}\!\left(\left|d_{ij}-\hat d_{ij}\right|<\delta\right),
-$$
-
-where $d_{ij}$ and $\hat d_{ij}$ are reference and predicted distances, respectively,
-and $\mathcal{P}$ contains the selected atom pairs, conventionally local pairs within
-15 Å in the reference. The indicator $\mathbb{1}(\cdot)$ equals one when its condition
-is satisfied and zero otherwise. This simplified expression illustrates the core idea;
-full lDDT implementations specify atom selection and additional evaluation rules.
+The basic idea is to select neighboring atoms in the reference structure and
+compare their pairwise distances with those in the prediction. For each pair,
+check whether the distance error is less than 0.5, 1, 2, or 4 Å. The fraction
+of successful comparisons gives the score. Full lDDT implementations specify
+atom selection and additional evaluation rules.
 
 The score ranges from zero to one, with larger values indicating better agreement.
 It is useful for assessing local structural accuracy without allowing a global
@@ -1242,8 +1103,8 @@ Common interpretation ranges for protein residues are:
 | pLDDT score | Typical interpretation |
 | :-- | :-- |
 | 90–100 | Very high local confidence |
-| 70–90 | Confident local structure |
-| 50–70 | Low local confidence; interpret cautiously |
+| 70 to <90 | Confident local structure |
+| 50 to <70 | Low local confidence; interpret cautiously |
 | Below 50 | Very low confidence; may reflect disorder or modeling difficulty |
 
 These ranges are heuristics, not guarantees of accuracy. A residue with high
@@ -1259,20 +1120,12 @@ to an experimental PDB file such as `3muf.pdb`, whose B factors have a different
 
 **PAE** estimates the expected positional error (in Å) of residue or token $j$
 when the predicted and reference structures are aligned using the frame of
-residue or token $i$:
+residue or token $i$. In simple terms, if we trust the position of one part of
+the structure, PAE tells us how uncertain the position of another part is.
 
-$$
-\mathrm{PAE}_{ij}
-\approx
-\mathbb{E}\!\left[
-\left\|\mathcal{A}_i(\mathbf{r}^{\mathrm{pred}}_j)
--\mathbf{r}^{\mathrm{ref}}_j\right\|_2
-\right].
-$$
+At inference, the confidence head predicts this error without having access to
+an experimental reference.
 
-Here, $\mathcal{A}_i$ denotes alignment using the local frame at token $i$.
-This expression is schematic: the confidence head predicts an error distribution
-rather than comparing against an available reference at inference.
 PAE is a matrix and can be asymmetric, so $\mathrm{PAE}_{ij}$ need not equal
 $\mathrm{PAE}_{ji}$. Low PAE within a domain but high PAE between domains
 suggests that the individual domains may be reliable while their relative
@@ -1367,30 +1220,16 @@ function, or the probability that a de novo design will succeed in the laborator
 
 ??? info "Advanced material: Why many generated structures do not form a thermodynamic ensemble"
 
-    A thermodynamic ensemble at equilibrium assigns conformational probabilities
-    according to physical free-energy differences,
-
-    $$
-    p_{\mathrm{eq}}(\mathbf{R})
-    \propto
-    \exp\left[-\beta F(\mathbf{R})\right],
-    \qquad
-    \beta=\frac{1}{k_{\mathrm B}T}.
-    $$
+    At thermal equilibrium, the relative populations of different conformations
+    depend on their free energies and the temperature.
 
     A generative model samples from its learned distribution. Unless it has
-    been trained or constrained to reproduce equilibrium statistics, there
-    is no general reason for
+    been trained or constrained to reproduce equilibrium statistics, its sample
+    frequencies need not reflect physical equilibrium populations. This is why
+    multiple AlphaFold 3 predictions should not automatically be treated as an
+    equilibrium ensemble.
 
-    $$
-    p_{\theta}(\mathbf{R}\mid\mathbf{c})
-    =p_{\mathrm{eq}}(\mathbf{R}\mid\mathbf{c}).
-    $$
-
-    This is why multiple AlphaFold 3 predictions should not automatically be
-    treated as an equilibrium ensemble.
-
-## 24. Practical Exercises and Discussion Questions
+## 21. Practical Exercises and Discussion Questions
 
 ### Exercise A: Prediction or generation?
 
@@ -1436,10 +1275,27 @@ explain what happens as $\bar\alpha_t\rightarrow 1$ and as $\bar\alpha_t\rightar
 
 ### Exercise C: Protein coordinate perturbation
 
-Using the 3MUF example, change `alpha_bar` and compare the mean distance between
-consecutive C$\alpha$ atoms before and after adding noise. Why does the geometry rapidly
-cease to resemble a valid protein? What extra structural knowledge would a trained
-denoiser need?
+Using the 3MUF example, change `alpha_bar` to `1.0`, `0.9`, `0.5`, and `0.1`.
+Keep the random seed fixed so that you compare the same noise realization.
+
+1. Record the mean distance between successive modeled C$\alpha$ atoms.
+2. Compare the coordinate plots at each noise level.
+3. Why does the geometry rapidly cease to resemble a valid protein?
+4. What extra structural knowledge would a trained denoiser need?
+
+??? note "Suggested interpretation"
+
+    When `alpha_bar = 1`, the original structure is recovered exactly up to
+    numerical precision. As `alpha_bar` decreases, the random displacements
+    disrupt the regular spacing and spatial arrangement of the backbone.
+    Consecutive C$\alpha$ atoms in an ordinary protein chain are typically
+    about 3.8 Å apart, although missing residues can cause longer distances
+    between successive modeled atoms.
+
+    A trained denoiser needs to learn both local geometry and the longer-range
+    relationships that determine protein folds. For all-atom generation,
+    bond angles, stereochemistry, and steric clashes also matter. The noisy
+    structures here are numerical perturbations, not physical conformations.
 
 ### Exercise D: Conditional structure modeling
 
@@ -1448,7 +1304,84 @@ conditioning variables and propose at least two independent ways to assess the g
 candidate. Explain why a high predicted confidence score alone is insufficient to
 establish successful binding.
 
-## 25. Computational Considerations and HPC Workflows
+??? note "Suggested interpretation"
+
+    Possible conditions include the target structure, a desired binding region,
+    and a structural motif that the designed protein should contain.
+
+    A candidate can be assessed computationally by checking backbone geometry,
+    steric clashes, and the predicted interface after sequence design. Binding
+    assays and structural experiments can then provide independent evidence
+    of binding and the actual molecular arrangement.
+
+    A confidence score estimates structural accuracy, not the binding affinity
+    or the probability of experimental success.
+
+### Exercise E: Learn and sample from a distribution
+
+Run the two-dimensional denoising example in Section 10.
+
+1. Compare the training and generated point clouds. Are both clusters recovered?
+2. Change the number of training iterations from `800` to `100` and then `1600`.
+   Compare the generated samples and the training loss.
+3. Keep the trained model fixed and change the random seed immediately before
+   the line that initializes `generated`. Does the model return the same points?
+4. Explain why the forward-noising example in Section 9 is not a learned
+   generator, while this example is.
+
+??? note "Suggested interpretation"
+
+    The model should learn the two-cluster pattern, though the generated samples
+    may differ in spread, position, or relative cluster size. More training may
+    improve the result, but a smaller training loss is not by itself proof of
+    better sample quality.
+
+    Changing the sampling seed changes the generated points without changing
+    what the network has learned. The reverse process is guided by a trained
+    denoiser, unlike the forward process, which only adds noise.
+
+### Exercise F: Why is AlphaFold 3 generative?
+
+Imagine providing AlphaFold 3 with a protein sequence and a specified ligand.
+
+1. What information is fixed by the input, and what is generated?
+2. What is the role of the Pairformer? Does it generate atomic coordinates?
+3. What is the role of the diffusion module during training and inference?
+4. If five different structures are sampled, can their relative frequency be
+   interpreted as an equilibrium population? Explain.
+5. How would the scientific task change if RFdiffusion were used instead to
+   design a new protein backbone around a binding motif?
+
+??? note "Suggested interpretation"
+
+    The input determines the molecular components and their atom identities.
+    The Pairformer builds representations of tokens and their relationships.
+    The diffusion module learns to recover clean coordinates from noisy
+    structures during training. During inference, it generates coordinates
+    from noise using those learned representations as conditions.
+
+    Multiple samples need not reproduce physical conformational populations.
+    RFdiffusion can instead propose a new backbone to satisfy design constraints,
+    rather than predicting the structure of a specified protein sequence.
+
+### Exercise G: Interpreting AlphaFold confidence
+
+Run the synthetic pLDDT and PAE example in Section 20.
+
+1. Which residues have the lowest local confidence?
+2. Why can both domains have high pLDDT while the between-domain PAE is high?
+3. Change the between-domain PAE from `18.0` to `3.0`. What changes in your
+   interpretation, even though the pLDDT values remain the same?
+
+??? note "Suggested interpretation"
+
+    The linker (residues 36–45) has lower local confidence. The domains can
+    each be modeled accurately while their relative orientation is uncertain.
+    Reducing between-domain PAE implies more confidence in their relative
+    placement, but it does not establish that the prediction is correct or
+    that the protein is biologically functional.
+
+## 22. Computational Considerations and HPC Workflows
 
 Large protein structure models often separate sequence processing, database searches,
 neural-network inference, and downstream analysis into distinct computational stages. For
@@ -1485,7 +1418,7 @@ The Python examples in this chapter demonstrate mathematical operations and ligh
 training principles; they do **not** require running the full AlphaFold 3 or RFdiffusion
 models.
 
-## 26. Summary
+## 23. Summary
 
 A generative model learns statistical structure from observed data and uses it to produce
 samples. Some models provide explicit probability densities, while others define implicit
@@ -1552,32 +1485,20 @@ applications, consult their corresponding papers and official documentation.
 
 ??? info "Advanced material: score-based diffusion"
 
-    The **score** of a continuously differentiable probability density is
+    The **score** describes how the log probability density changes as a sample
+    moves through its coordinate space. It gives a local direction toward
+    regions of higher probability density.
 
-    $$
-    \mathbf{s}(\mathbf{x},t)
-    =\nabla_{\mathbf{x}}\log p_t(\mathbf{x}).
-    $$
-
-    Score-based generative models learn an approximation to the score of noisy
-    data distributions. This quantity is related to denoising and can be used
-    to formulate reverse-time sampling procedures.
+    A score-based model learns this quantity for noisy data at different noise
+    levels. The learned score can then be used to guide reverse-time sampling.
 
 ??? info "Advanced material: conditional denoising"
 
-    A conditional noise-prediction network has the form
+    A conditional denoiser receives a noisy sample, a noise level, and the
+    condition (for example, molecular identities and a protein sequence).
 
-    $$
-    \boldsymbol\epsilon_{\theta}
-    (\mathbf{x}_t,t,\mathbf{c}),
-    $$
+    It may learn to predict either the added noise or the clean coordinates.
+    These are related but distinct parameterizations. The toy diffusion
+    example uses noise prediction, whereas AlphaFold 3 predicts denoised
+    atomic coordinates directly.
 
-    while a model trained to predict clean coordinates may instead take the form
-
-    $$
-    \widehat{\mathbf{R}}_0
-    =f_{\theta}(\mathbf{R}_t,t,\mathbf{c}).
-    $$
-
-    Both are possible parameterizations of a denoising model, but they should
-    not be conflated when describing an architecture such as AlphaFold 3.
