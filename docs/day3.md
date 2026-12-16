@@ -4072,7 +4072,6 @@ To make the workflow general, a separate search space is defined for each candid
     random_search = RandomizedSearchCV(
 
         estimator=models[ best_model_name ],
-
         param_distributions= search_spaces[ best_model_name ],
 
         n_iter=(20 if best_model_name not in {"Ridge", "Lasso"}
@@ -4110,9 +4109,7 @@ Three common regression metrics are used: the **Mean Absolute Error (MAE)**, the
 
     ```python
     # Predictions
-
     y_pred_train = best_model.predict( X_train)
-
     y_pred_test = best_model.predict( X_test)
 
     # Training metrics
@@ -4174,22 +4171,15 @@ or unusually difficult molecules.
     )
 
     train_min = min( y_train.min(), y_pred_train.min())
-
     train_max = max( y_train.max(), y_pred_train.max())
-
     axes[0].plot( [train_min, train_max], [train_min, train_max], linestyle="--")
-
     axes[0].set_xlabel("Experimental Solubility")
-
     axes[0].set_ylabel("Predicted Solubility")
-
     axes[0].set_title( f"Training Set " f"(R² = {train_r2:.3f})")
 
     # Test data
     axes[1].scatter(y_test,y_pred_test,alpha=0.5)
-
     test_min = min( y_test.min(), y_pred_test.min())
-
     test_max = max( y_test.max(), y_pred_test.max())
 
     axes[1].plot( [test_min, test_max], [test_min, test_max], linestyle="--")
@@ -4249,19 +4239,12 @@ randomly shuffling one feature while leaving the others unchanged.
 
     # Plot feature importance
     top_features = ( importance_df.head(10) .sort_values("importance"))
-
     plt.figure(figsize=(10, 6))
-
     plt.barh(top_features["feature"],top_features["importance"])
-
     plt.xlabel("Decrease in Test R²")
-
     plt.title("Permutation Feature Importance")
-
     plt.tight_layout()
-
     plt.savefig("best_feature_importance.png",dpi=300,bbox_inches="tight")
-
     plt.close()
     ```
 
@@ -4269,6 +4252,146 @@ randomly shuffling one feature while leaving the others unchanged.
 Permutation importance describes how strongly the **trained model** relies on each 
 descriptor for this particular evaluation dataset. It should not be interpreted as 
 evidence that the descriptor has a causal relationship with solubility.
+
+#### Model Interpretability with SHAP
+
+**SHAP (SHapley Additive exPlanations)** is an explainable artificial intelligence (XAI) method used 
+to interpret the predictions of trained machine learning models, including neural networks. Based on 
+Shapley values from cooperative game theory, SHAP estimates how much each input feature contributes 
+to an individual prediction relative to a reference value. For a model $f_\theta(\mathbf{x})$, the 
+prediction can be expressed approximately through an additive explanation:
+
+$$
+f_\theta(\mathbf{x}) = \phi_0 + \sum_{j=1}^{F}\phi_j,
+$$
+
+where $\phi_0$ is the baseline prediction, $F$ is the number of input features, and $\phi_j$ represents 
+the contribution of feature $j$. A positive SHAP value increases the prediction relative to the baseline, 
+while a negative value decreases it.
+
+In molecular and chemical engineering applications, SHAP can help identify which molecular descriptors, 
+spectral regions, or process variables influence neural network predictions. For example, when predicting 
+aqueous solubility, SHAP can reveal how molecular weight, lipophilicity (LogP), and polar surface area 
+contribute to the predicted value. SHAP can provide both **local explanations** for individual predictions 
+and **global insights** by summarizing feature contributions across a dataset. However, these explanations 
+describe the behavior of the trained model rather than establishing causal relationships, and their 
+interpretation can be affected by correlated features and the choice of reference data.
+
+??? note "Example"
+
+    ```python
+    import numpy as np
+    import pandas as pd
+    import matplotlib
+    matplotlib.use("Agg")  # Save plots without needing a display
+    import matplotlib.pyplot as plt
+    import shap
+
+    from rdkit import Chem
+    from rdkit.Chem import Descriptors, Crippen
+
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.model_selection import train_test_split
+    from sklearn.metrics import mean_absolute_error, r2_score
+
+    # 1. Load the ESOL dataset
+    url = (
+        "https://raw.githubusercontent.com/deepchem/deepchem/"
+        "master/datasets/delaney-processed.csv"
+    )
+
+    data = pd.read_csv(url)
+    smiles_col = "smiles"
+    target_col = "measured log solubility in mols per litre"
+
+    # 2. Calculate molecular descriptors
+    def calculate_descriptors(smiles):
+
+        mol = Chem.MolFromSmiles(str(smiles))
+
+        if mol is None:
+            return None
+
+        return {
+            "MolWt": Descriptors.MolWt(mol),
+            "LogP": Crippen.MolLogP(mol),
+            "TPSA": Descriptors.TPSA(mol),
+            "HBD": Descriptors.NumHDonors(mol),
+            "HBA": Descriptors.NumHAcceptors(mol),
+            "RotatableBonds": Descriptors.NumRotatableBonds(mol),
+            "AromaticRings": Descriptors.NumAromaticRings(mol),
+            "RingCount": Descriptors.RingCount(mol),
+            "FractionCSP3": Descriptors.FractionCSP3(mol)
+        }
+
+    rows = []
+
+    for _, sample in data.iterrows():
+
+        if pd.isna(sample[smiles_col]) or pd.isna(sample[target_col]):
+            continue
+
+        features = calculate_descriptors(sample[smiles_col])
+
+        if features is not None:
+
+            features["logS"] = float(sample[target_col])
+            rows.append(features)
+
+    df = pd.DataFrame(rows)
+
+    X = df.drop(columns="logS")
+    y = df["logS"]
+
+    # 3. Train-test split
+    X_train, X_test, y_train, y_test = train_test_split( X, y, test_size=0.20, random_state=42)
+
+    # 4. Train Random Forest regression model
+    model = RandomForestRegressor(
+        n_estimators=200,
+        min_samples_leaf=2,
+        random_state=42,
+        n_jobs=-1
+    )
+
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+
+    print("Test MAE:", mean_absolute_error(y_test, y_pred))
+    print("Test R²:", r2_score(y_test, y_pred))
+
+    # 5. Calculate SHAP values
+    # Reference dataset for SHAP
+    background = X_train.sample( n=min(100, len(X_train)), random_state=42)
+
+    # Explain 60 test molecules
+    X_explain = X_test.iloc[:60]
+
+    explainer = shap.TreeExplainer( model, data=background, feature_perturbation="interventional")
+
+    shap_values = explainer(X_explain)
+
+    # 6. Global SHAP feature importance
+    shap.plots.bar( shap_values, max_display=10, show=False)
+    plt.savefig( "shap_global_importance.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # 7. SHAP beeswarm plot
+    shap.plots.beeswarm( shap_values, max_display=10, show=False)
+    plt.savefig( "shap_beeswarm.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # 8. Explain one molecular prediction
+    shap.plots.waterfall( shap_values[0], max_display=10, show=False)
+    plt.savefig( "shap_waterfall_molecule.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # 9. Verify the SHAP decomposition
+    prediction = model.predict(X_explain.iloc[[0]])[0]
+    reconstructed = ( shap_values.base_values[0] + shap_values.values[0].sum())
+    print("\nPrediction:", prediction)
+    print("Baseline + SHAP values:", reconstructed)
+    ```
 
 #### Residual Analysis
 
