@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Molecular dynamics simulations of minerals, mineral–water interfaces, Biomolecules, and electrolyte solutions have traditionally relied on classical force fields. 
+Molecular dynamics (MD) simulations of minerals, mineral–water interfaces, biomolecules, and electrolyte solutions have traditionally relied on classical force fields.
 These force fields have been extremely successful because they allow us to simulate systems containing hundreds of thousands or even millions of 
 atoms over relatively long time scales.
 
@@ -12,15 +12,15 @@ $$
 E_{\mathrm{FF}}=E_{\mathrm{bonded}}+E_{\mathrm{vdW}}+E_{\mathrm{Coulomb}}.
 $$
 
-The electrostatic contribution, for example, is commonly represented by Coulomb interactions,
+For an isolated set of point charges $q_i$, separated by distances $r_{ij}$ in vacuum, the Coulomb energy is
 
 $$
-E_{\mathrm{Coulomb}}=\sum_{i<j}\frac{q_iq_j}{4\pi\epsilon_0 r_{ij}},
+E_{\mathrm{Coulomb}}=\sum_{i<j}\frac{q_iq_j}{4\pi\epsilon_0 r_{ij}}.
 $$
 
-For periodic ionic systems, this pair expression requires an appropriate periodic electrostatic summation rather than a simple finite sum.
+Here $\epsilon_0$ is the vacuum permittivity. For periodic ionic systems, the sum must account for periodic images, for example by Ewald summation or particle mesh Ewald (PME).
 
-Short-range dispersion and repulsion can be represented by a Lennard-Jones potential,
+The Lennard-Jones potential combines short-range repulsion with an attractive dispersion term. For each pair, $\epsilon_{ij}$ is the well depth and $\sigma_{ij}$ is the separation at which the pair energy is zero.
 
 $$
 E_{\mathrm{LJ}}=\sum_{i<j}4\epsilon_{ij}\left[\left(\frac{\sigma_{ij}}{r_{ij}}\right)^{12}-\left(\frac{\sigma_{ij}}{r_{ij}}\right)^6\right].
@@ -29,7 +29,7 @@ $$
 For mineral systems, one may additionally introduce harmonic bonds, angle terms, Buckingham potentials, polarization models, three-body terms, or other 
 specialized interactions.
 
-The important characteristic of this approach is that **we choose the mathematical form of the potential before fitting it**. Force-field development 
+In a conventional force field, **we choose analytical terms with a prescribed dependence on the coordinates**. Force-field development
 then consists largely of determining appropriate parameters such as charges, equilibrium distances, force constants, and van der Waals parameters.
 
 Machine-learning potentials change this philosophy. Instead of asking:
@@ -40,7 +40,7 @@ one can ask:
 
 > Can we learn the potential-energy surface directly from electronic-structure calculations?
 
-This is the central idea behind machine-learning interatomic potentials.
+This is the central idea behind machine-learning interatomic potentials. We still choose a model class, its inputs, its symmetries and its range of interaction.
 
 ## From analytical force fields to learned potential-energy surfaces
 
@@ -51,13 +51,13 @@ and, for a periodic system, the simulation-cell matrix $\mathbf H.$
 An ML potential attempts to construct a function $E_\theta=E_\theta(\mathbf R,\mathbf Z,\mathbf H),$
 where $\theta$ represents the parameters of the neural network or another machine-learning model.
 
-We train these parameters using quantum-mechanical reference calculations. Ideally,
+Here we use reference data from density functional theory (DFT). Suppressing the species and cell arguments for brevity, our goal is
 
 $$
 E_\theta(\mathbf R)\approx E_{\mathrm{DFT}}(\mathbf R).
 $$
 
-But energies alone are generally not sufficient for molecular dynamics. We also want the potential-energy 
+Accurate energies at a few configurations do not guarantee accurate forces between them. For MD, we also want the potential-energy
 surface to have the correct derivatives. The force acting on atom $i$ is
 
 $$
@@ -70,32 +70,32 @@ $$
 -\frac{\partial E_\theta}{\partial\mathbf r_i}\approx \mathbf F_i^{\mathrm{DFT}}.
 $$
 
-This is particularly important for molecular dynamics because the forces, rather than the absolute energies, 
-determine the evolution of the atomic coordinates. In this sense, an ML potential is still a force field. 
+Together with masses, initial conditions and any constraints, forces determine how the coordinates evolve in MD.
+Adding a constant to the energy leaves the forces unchanged. In this sense, an ML potential is still a force field.
 What changes is the representation of the potential-energy surface.
 
 ## Locality and atomic environments
 
-Many modern ML potentials make an important approximation: the total energy can be decomposed into atomic contributions,
+Many modern ML potentials approximate the total energy by a sum of contributions from local atomic environments,
 
 $$
 E_{\mathrm{ML}}=\sum_{i=1}^{N} E_i.
 $$
 
-The energy assigned to atom $i$ depends on its local atomic environment,
+Each contribution depends on the central species and its surroundings. These contributions need not be uniquely determined by the total energy.
 
 $$
-E_i =f_\theta(\mathcal N_i),
+E_i = f_\theta(Z_i,\mathcal N_i),
 $$
 
-where the neighborhood can be defined as
+where, for a nonperiodic system, we can represent the neighborhood by the following collection of species and relative positions,
 
 $$
-\mathcal N_i=\left\{j\ne i: r_{ij}<r_c\right\}.
+\mathcal N_i=\left\{(Z_j,\mathbf r_j-\mathbf r_i): j\ne i,\ r_{ij}<r_c\right\}.
 $$
 
-Here $r_c$ is the cutoff radius. The model uses the neighbors' species and relative positions, not just their indices; periodic images must also be 
-included where appropriate. Message-passing models can have an effective receptive field extending over several neighbor hops.
+Here $r_c$ is the cutoff radius. For a periodic cell, use all relevant images within the cutoff, as on Day 3. Exclude only the central atom in its own cell.
+A smooth cutoff helps keep forces continuous. Message passing can extend the effective range over several neighbor hops.
 
 This construction has several useful properties. It makes the computational cost approximately linear with system size at fixed density, cutoff, and model 
 complexity, allows models trained on relatively small configurations to be applied to larger systems, and naturally represents local chemical environments.
@@ -123,7 +123,7 @@ mineral systems, as we will discuss later.
 
 ## ANI as an introduction to ML potentials
 
-ANI (Accurate NeurAl networK engINe for Molecular Energies) provides a relatively intuitive example of an ML potential
+The ANI family of neural-network potentials provides an example of a local energy model
 [Chem. Sci. (2017) 8 (4): 3192–3203; J. Chem. Theory Comput. (2020) 16 (7): 4192–4202].
 
 ANI represents the environment around each atom using descriptors traditionally called atomic environment vectors. These descriptors encode radial and angular
@@ -135,17 +135,17 @@ $$
 
 where $G_i$ describes the environment around atom $i$, and $NN_{Z_i}$ is a neural network associated with its chemical element.
 
-ANI is particularly convenient as an introduction to GROMACS machine-learning potentials because TorchANI is based on PyTorch, and ANI models can be packaged as
-TorchScript models.
+TorchANI implements ANI models in PyTorch. The [GROMACS 2026.0 example][gromacs-nnpot] shows how to export a compatible ANI-2x wrapper
+with TorchScript. Check the package versions used for the export and the simulation.
 
-For example, ANI-2x can be wrapped so that GROMACS provides coordinates and atomic numbers, the wrapper converts the units expected by ANI, and the network 
-returns an energy.
+In the ANI-2x example, GROMACS supplies coordinates and atomic numbers. The wrapper converts distances to the units expected by ANI
+and converts the predicted energy back to GROMACS units.
 
 However, ANI-2x has an extremely important limitation for our application.
 
-Its supported elements are $\mathrm{H,\ C,\ N,\ O,\ F,\ S,\ Cl}$; see the [TorchANI element definitions][torchani].
+ANI-2x supports $\mathrm{H,\ C,\ N,\ O,\ F,\ S,\ Cl}$ according to the [TorchANI element definitions][torchani].
 
-This chemical space is appropriate for many organic molecules, but not for typical mineral systems.
+These elements cover many neutral organic molecules. Element coverage alone does not establish accuracy for ions, reactive states or condensed phases.
 
 Consider, for example, a hydrated mineral containing $\mathrm{Fe,\ Si,\ Al,\ O,\ H,\ Na}.$
 
@@ -163,21 +163,21 @@ An architecture might theoretically represent many elements, but a pretrained mo
 
 For materials simulations, architectures such as MACE offer a flexible way to represent many-body interactions.
 
-MACE stands for **Multi-Atomic Cluster Expansion** and combines ideas from atomic cluster expansions with equivariant message-passing neural networks
+[MACE](https://proceedings.neurips.cc/paper/2022/hash/4a36c3c51af11ed9f34615b81edb5bbc-Abstract-Conference.html) combines the atomic cluster expansion introduced on Day 3 with equivariant message passing
 [Advances in Neural Information Processing Systems 35 (NeurIPS 2022)].
 
 The word *equivariant* is important. Physical energies should be invariant under rotation,
 
 $$
-E(\mathbf R)=E(\mathcal R\mathbf R),
+E(\mathbf R,\mathbf H)=E(\mathcal R\mathbf R,\mathcal R\mathbf H),
 $$
 
-where $\mathcal R$ is a rotation. For periodic systems, the cell must be rotated consistently; any external fields must also be transformed.
+where $\mathcal R$ is a rotation applied to all atomic positions and lattice vectors (stored as columns). Rotate any external fields consistently as well.
 
 Forces, however, are vectors and must rotate with the system,
 
 $$
-\mathbf F_i(\mathcal R\mathbf R)=\mathcal R\mathbf F_i(\mathbf R).
+\mathbf F_i(\mathcal R\mathbf R,\mathcal R\mathbf H)=\mathcal R\mathbf F_i(\mathbf R,\mathbf H).
 $$
 
 Modern equivariant neural networks build these symmetry properties into the architecture rather than requiring the network to learn them purely from data.
@@ -186,12 +186,12 @@ MACE constructs increasingly sophisticated representations of the environment su
 Very schematically, one can think of an atomic energy as containing contributions associated with increasingly complex many-body environments,
 
 $$
-E_i\sim E_i^{(0)}+\sum_j E_{ij}^{(1)}+\sum_{jk}E_{ijk}^{(2)}+\cdots.
+E_i \sim E_i^{(0)}+\sum_{j\ne i} E_{ij}^{(1)}+\sum_{\substack{j<k\\j,k\ne i}}E_{ijk}^{(2)}+\cdots.
 $$
 
-The actual MACE formulation is considerably more sophisticated than this expression, but the important physical idea is that the network can represent many-body correlations.
+The superscripts count neighbors in this schematic expansion. A term with two neighbors involves three atoms including the center. MACE encodes these correlations through products of learned features.
 
-For minerals this is attractive because the energy of an oxygen atom, for example, does not depend merely on the distance to one silicon atom. Its environment 
+For example, the contribution assigned to an oxygen site in a mineral need not depend solely on its distance to one silicon atom. Its local energy
 can depend on coordination geometry, neighboring Al or Fe substitutions, hydroxylation, water molecules, ions, and many other factors.
 
 ## Training our own mineral ML potential
@@ -204,9 +204,9 @@ $$
 
 Rather than trying to force ANI-2x to describe this chemical space, we could train a model such as MACE specifically for it.
 
-The first task is not actually neural-network training.
+Before training the network, decide which compositions, temperatures, pressures and surface states the model should cover.
 
-The first task is **constructing the reference dataset**.
+The next task is **constructing the reference dataset**.
 
 We need atomic configurations representative of the states that the eventual molecular-dynamics simulation will explore. For a mineral–water system, that might 
 include:
@@ -231,7 +231,7 @@ $$
 \mathbf R \longrightarrow \left\{E_{\mathrm{DFT}},\mathbf F_{\mathrm{DFT}},\boldsymbol{\sigma}_{\mathrm{DFT}}\right\},
 $$
 
-where $\boldsymbol{\sigma}$ represents stress information when required.
+where $\boldsymbol{\sigma}$ is the stress tensor for a periodic configuration. Record the sign convention and units. Stress and virial differ by a volume factor and may differ in sign.
 
 For Fe-containing systems, the reference calculations must also treat relevant spin states and oxidation environments consistently. A coordinate-only model cannot
 distinguish multiple electronic states of an identical geometry without additional state information.
@@ -255,33 +255,33 @@ $$
 \theta = \{\theta_1,\theta_2,\ldots,\theta_M\}.
 $$
 
-A typical loss function might combine errors in energy, forces, and stress:
+For one periodic configuration, a loss function can combine energy, force and stress errors. The weights $w_E,w_F,w_\sigma$ must account for their different units and numerical scales.
 
 $$
 \mathcal L = w_E\mathcal L_E +w_F\mathcal L_F +w_\sigma\mathcal L_\sigma.
 $$
 
-For example,
+For a dataset with varying system size, one option is to use the squared error in energy per atom,
 
 $$
-\mathcal L_E =\left(E_{\mathrm{ML}}-E_{\mathrm{DFT}}\right)^2,
+\mathcal L_E =\left(\frac{E_{\mathrm{ML}}-E_{\mathrm{DFT}}}{N}\right)^2,
 $$
 
-while a force loss could be
+and the mean squared error over the $3N$ Cartesian force components,
 
 $$
-\mathcal L_F =\frac{1}{3N}\sum_{i=1}^{N}\left|\mathbf F_i^{\mathrm{ML}}-\mathbf F_i^{\mathrm{DFT}} \right|^2.
+\mathcal L_F =\frac{1}{3N}\sum_{i=1}^{N}\left\|\mathbf F_i^{\mathrm{ML}}-\mathbf F_i^{\mathrm{DFT}} \right\|_2^2.
 $$
 
-For molecular dynamics, force accuracy is particularly important because even relatively small systematic errors in forces can affect structure and dynamics.
+For stress, one option is $\mathcal L_\sigma=\frac{1}{6}\sum_{a\le b}(\sigma_{ab}^{\mathrm{ML}}-\sigma_{ab}^{\mathrm{DFT}})^2$ over the six independent components of a symmetric tensor. Average the combined loss across configurations. Omit the stress term when no reference stresses are available.
 
-But there is a very important warning here:
+Small systematic force errors can accumulate during MD. Keep this limitation in mind when reading a test score.
 
 $$
 \boxed{\text{Low test-set RMSE does not necessarily mean a good force field.}}
 $$
 
-A potential could reproduce randomly selected configurations from the same dataset extremely well while failing catastrophically when MD encounters a new atomic environment.
+A random split of adjacent trajectory frames can give an optimistic error. Hold out entire trajectories, surface structures or thermodynamic conditions to test the intended use case.
 
 ## The extrapolation problem
 
@@ -305,7 +305,7 @@ $$
 
 This is where **active learning** becomes particularly useful.
 
-We can train an initial potential, perform MD, use an uncertainty indicator such as ensemble disagreement to select configurations, calculate those structures with DFT, add them to the training set, and retrain.
+Train an initial potential, run short MD trajectories and use an uncertainty indicator such as ensemble disagreement to select new configurations for DFT calculations. Models can agree and still be wrong, so check the indicator against reference errors.
 
 The cycle becomes
 
@@ -329,7 +329,7 @@ $$
 \{\mathbf R,\mathbf Z,\mathbf H,\mathrm{PBC}\}\longrightarrow E_{\mathrm{ML}}.
 $$
 
-The force is then obtained from the energy gradient,
+For an energy-only model, GROMACS uses automatic differentiation with respect to the first input tensor. Put the positions first so the atomic forces are
 
 $$
 \mathbf F_i=-\frac{\partial E_{\mathrm{ML}}}{\partial\mathbf r_i}.
@@ -349,7 +349,7 @@ The integrator itself does not need to know whether the forces came from a Lenna
 
 A convenient feature of the GROMACS implementation is that the ML model can be provided as a **TorchScript model**.
 
-For ANI, for example, we can construct a wrapper that accepts GROMACS inputs:
+The following is a method signature for a wrapper. It omits the model and its implementation. See the [complete ANI-2x example][gromacs-nnpot] for a working pattern.
 
 ```python
 def forward(
@@ -364,13 +364,13 @@ def forward(
 
 One important responsibility of this wrapper is **unit conversion**.
 
-GROMACS coordinates are normally expressed in nanometers, whereas many ML chemistry models operate in Ångström. Therefore,
+GROMACS uses nanometers for length, whereas TorchANI expects ångströms (Å). The conversion is
 
 $$
 1\ \mathrm{nm}=10\ \mathring{\text{A}}.
 $$
 
-For ANI, energies are naturally associated with Hartree, while GROMACS uses
+TorchANI returns energies in hartree, while GROMACS uses
 
 $$
 \mathrm{kJ\,mol^{-1}}.
@@ -379,7 +379,7 @@ $$
 Thus we use approximately
 
 $$
-1\ E_h =2625.5\ \mathrm{kJ\,mol^{-1}}.
+1\ E_h \approx 2625.5\ \mathrm{kJ\,mol^{-1}}.
 $$
 
 The wrapper therefore performs transformations such as
@@ -388,39 +388,40 @@ $$
 \mathbf R_{\mathring{\text{A}}}=10\mathbf R_{\mathrm{nm}},
 $$
 
-converts the periodic cell by the same length factor, evaluates the network, and converts its energy back to GROMACS units. Keeping these operations in the differentiable computation ensures that energy gradients carry the correct force conversion. If forces are returned explicitly, their units must be converted 
-separately.
+and converts the periodic cell by the same length factor. It evaluates the network and converts the energy back to GROMACS units. Differentiating through both conversions gives the correct force units.
+For explicit forces, convert separately. For instance, $1\,E_h/\mathring{\text{A}}\approx 26\,255\ \mathrm{kJ\,mol^{-1}\,nm^{-1}}$ by the chain rule.
 
-Finally,
+After defining a complete scriptable wrapper and instantiating it as `model`, export it in evaluation mode.
 
 ```python
-torch.jit.script(model).save("model.pt")
+import torch
+torch.jit.script(model.eval()).save("model.pt")
 ```
 
-exports a scriptable wrapper. Its input order and output format must match NNPot, and the PyTorch/LibTorch versions must be compatible.
+The order of inputs and the returned tensor or tensors must match NNPot. Use compatible PyTorch and LibTorch versions.
 
 For a model trained in electronvolts, as is common in materials ML, the relevant energy conversion is instead approximately
 
 $$
 1\ \mathrm{eV}
-=
+\approx
 96.4853\ \mathrm{kJ\,mol^{-1}}.
 $$
 
-Unit consistency is absolutely critical because an unnoticed factor of ten in distance or a factor of 96 in energy will obviously produce meaningless dynamics.
+**Exercise.** Show why a force of 0.20 eV/Å is approximately $193\ \mathrm{kJ\,mol^{-1}\,nm^{-1}}$. By what factor would you underestimate the force if you converted only the energy?
 
 ## Neighbor lists and GROMACS 2026
 
-Local ML potentials require neighbors satisfying $r_{ij}<r_c.$
+Local ML potentials require neighbors satisfying $r_{ij}<r_c$.
 
-But GROMACS already has highly optimized machinery for constructing neighbor lists.
+GROMACS already constructs neighbor lists for classical interactions.
 
-This raises an obvious question:
+This suggests a practical question.
 
 > Why should an ML potential independently search the complete system for neighboring atoms?
 
-The GROMACS 2026 NNPot interface can provide atom-pair information and corresponding periodic shifts to the model; see the [model-input options][gromacs-mdp]. 
-This is particularly relevant for graph/message-passing architectures such as MACE.
+GROMACS 2026.0 NNPot can provide `atom-pairs` and `pair-shifts`. Requesting pairs requires a positive cutoff in nm. See the [model-input options][gromacs-mdp].
+A graph model must interpret the pair order, periodic shifts and length units consistently. Including the same neighbors twice or missing an image changes the prediction.
 
 Conceptually,
 
@@ -432,7 +433,7 @@ $$
 \text{ML model}.
 $$
 
-This is an important development because efficient neighbor construction is essential for scaling ML potentials to realistic condensed-phase systems.
+The four-input example below leaves neighbor construction to the model. A wrapper that consumes GROMACS pairs needs additional inputs and a matching cutoff.
 
 ## Machine-learning potentials in LAMMPS
 
@@ -453,42 +454,42 @@ energy is a sum of independent pair interactions.
 
 These are examples, not an exhaustive list. Each interface expects its own model files and build configuration. A `.pt` extension alone does not establish compatibility. See the official documentation for [SNAP][snap], [PACE][pace], [HDNNP][hdnnp], and [ML-IAP][mliap].
 
-### Example: a MACE model through ML-IAP
+??? info "Advanced: a MACE model in LAMMPS through ML-IAP"
 
-MACE documents both an original LAMMPS interface and a newer ML-IAP route. For the latter, its guide describes exporting a trained model with `create_lammps_model.py` and the `--format=mliap` option. The documented GPU workflow requires compatible MACE, Python, CUDA, cuEquivariance, and LAMMPS/Kokkos installations. Follow the [MACE installation and export guide][mace-lammps] for the versions being used.
+    MACE supports a dedicated LAMMPS interface and a unified ML-IAP route. The [MACE guide][mace-lammps] uses `create_lammps_model.py` with `--format=mliap` on a GPU. Its GPU workflow requires compatible MACE, Python, CUDA, cuEquivariance, CuPy and LAMMPS/Kokkos installations with ML-IAP Python support.
 
-For a model trained for Fe, Si, Al, O, H, and Na, an illustrative input fragment is:
+    The fragment below assumes a model for Fe, Si, Al, O, H and Na in eV and Å. Both filenames are placeholders. Use the Kokkos launch options for your build as described in the guide.
 
-```lammps
-# Requires a compatible MACE/ML-IAP installation and exported model.
-units          metal
-atom_style     atomic
-boundary       p p p
-newton         on
+    ```lammps
+    # Requires a compatible MACE/ML-IAP installation and exported model.
+    units          metal
+    atom_style     atomic
+    boundary       p p p
+    newton         on
 
-# The data file must define the box, coordinates, types, and masses.
-read_data      mineral_water.data
+    # The data file must define the box, coordinates, types, and masses.
+    read_data      mineral_water.data
 
-pair_style     mliap unified mineral.model-mliap_lammps.pt 0
-pair_coeff     * * Fe Si Al O H Na
+    pair_style     mliap unified mineral.model-mliap_lammps.pt 0
+    pair_coeff     * * Fe Si Al O H Na
 
-# 0.0005 ps = 0.5 fs; validate this timestep for the actual system.
-timestep       0.0005
-thermo         100
-thermo_style   custom step temp pe ke etotal press
+    # 0.0005 ps = 0.5 fs; validate this timestep for the actual system.
+    timestep       0.0005
+    thermo         100
+    thermo_style   custom step temp pe ke etotal press
 
-# Evaluate the starting configuration before attempting dynamics.
-run            0
-```
+    # Evaluate the starting configuration before attempting dynamics.
+    run            0
+    ```
 
-This fragment assumes a fully periodic system and six atom types ordered as Fe, Si, Al, O, H, and Na. The `pair_coeff` element list maps **LAMMPS type IDs**, in
-numerical order, to chemical species. Change it to match the data file; an incorrect mapping can assign the wrong chemistry without changing the coordinates. The 
-final `0` on the `pair_style` line is the unified interface's ghost-neighbor flag, following the MACE example. It should not be changed without consulting the 
-interface requirements.
+    This fragment assumes a fully periodic system and six atom types ordered as Fe, Si, Al, O, H, and Na. The `pair_coeff` element list maps **LAMMPS type IDs**, in
+    numerical order, to chemical species. Change it to match the data file; an incorrect mapping can assign the wrong chemistry without changing the coordinates. The 
+    final `0` on the `pair_style` line is the unified interface's ghost-neighbor flag, following the MACE example. It should not be changed without consulting the 
+    interface requirements.
 
-This is a setup and single-point check, not a complete production script. It needs the actual model and structure files. Subsequent dynamics also require an 
-integration fix and appropriate initial velocities or a restart state. The `atomic` atom style suits this full-ML example; explicitly charged or bonded hybrid 
-models may require a different atom style.
+    This is a setup and single-point check, not a complete production script. It needs the actual model and structure files. Subsequent dynamics also require an 
+    integration fix and appropriate initial velocities or a restart state. The `atomic` atom style suits this full-ML example; explicitly charged or bonded hybrid 
+    models may require a different atom style.
 
 ### Units and validation
 
@@ -516,11 +517,11 @@ $$
 
 For example, if we had trained a model covering $\mathrm{Fe,\ Si,\ Al,\ O,\ H,\ Na}$, we could potentially apply it to the entire mineral–water–ion system.
 
-For a wrapper accepting positions, atomic numbers, cell, and periodicity in that order, the relevant GROMACS options are:
+For a compatible wrapper accepting positions, atomic numbers, cell and periodicity in that order, the GROMACS `.mdp` options below use the model exported as `model.pt`.
 
 ```ini
 nnpot-active       = true
-nnpot-modelfile    = mineral.pt
+nnpot-modelfile    = model.pt
 nnpot-input-group  = System
 nnpot-model-input1 = atom-positions
 nnpot-model-input2 = atom-numbers
@@ -528,7 +529,7 @@ nnpot-model-input3 = box
 nnpot-model-input4 = pbc
 ```
 
-These options are only the NNPot portion of the input. The topology, model, and remaining MD settings must also be consistent.
+These are only the NNPot options. The topology must supply the correct atomic numbers. Use a validated mineral model for this system. The ANI-2x wrapper above cannot describe all six elements.
 
 But replacing an established mineral force field completely is not necessarily the only interesting application.
 
@@ -543,8 +544,8 @@ $$
 E_{\mathrm{total}}=E_{\mathrm{ML}}+E_{\mathrm{MM}}+E_{\mathrm{ML-MM}}.
 $$
 
-GROMACS documents additive mechanical embedding, with classical coupling interactions and link atoms where needed. Such coupling must be validated for the chosen 
-boundary and chemistry; selecting a region does not by itself guarantee a physically accurate interface.
+In GROMACS mechanical embedding, the ML and molecular mechanics (MM) subsystems are coupled through classical interactions, with link atoms where needed. Count each interaction only once.
+The optional `electrostatic-model` embedding instead asks the model to handle electrostatic coupling and return forces for both subsystems. Validate the boundary treatment for the chosen chemistry.
 
 This possibility is particularly interesting for developers of classical mineral force fields because ML does not necessarily have to replace decades of classical 
 force-field development. It may instead complement it.
@@ -553,7 +554,7 @@ force-field development. It may instead complement it.
 
 There is one issue that deserves special attention in mineral systems: **long-range electrostatics**.
 
-A local ML potential assumes approximately that $E_i =E_i(\mathcal N_i;r_c).$
+A local ML potential approximates each atomic contribution as $E_i=f_\theta(Z_i,\mathcal N_i)$ with a finite interaction range.
 
 For a strictly local descriptor, atoms outside the cutoff do not explicitly enter that environment. Message passing can enlarge the effective range, but a finite 
 receptive field still does not provide a general long-range electrostatic treatment.
@@ -561,7 +562,7 @@ receptive field still does not provide a general long-range electrostatic treatm
 Coulomb interactions, however, behave as
 
 $$
-E_{\mathrm{Coulomb}}
+E_{ij}^{\mathrm{Coulomb}}
 \propto
 \frac{q_iq_j}{r_{ij}},
 $$
@@ -594,13 +595,13 @@ architecture.
 
 One of the most important messages is that ML potential validation should not stop with a machine-learning metric.
 
-Suppose someone reports
+Suppose the reported root-mean-square error per Cartesian force component is
 
 $$
 \mathrm{RMSE}_{F}=30\ \mathrm{meV/\mathring{\text{A}}}.
 $$
 
-That number is useful, but it does not answer whether the potential is appropriate for a mineral simulation.
+Ask which structures and elements contributed to the average. A low overall error may hide large errors for a rare surface site or a mobile ion.
 
 For the bulk mineral, we might examine lattice parameters,
 
@@ -616,7 +617,7 @@ $$
 g_{\mathrm{O_{surface}-O_{water}}}(r).
 $$
 
-We should test water orientation, adsorption energies, hydration structures and surface relaxation.
+For an inhomogeneous interface, define the reference region and normalization of the pair distribution. Also test water orientation, adsorption energies, hydration structures and surface relaxation.
 
 For sodium we might examine
 
@@ -628,24 +629,24 @@ coordination numbers, hydration-shell structure, residence times, diffusion, and
 If chemical reactions are expected, such as proton transfer, we need explicit validation of those reactions.
 We should also perform stability tests.
 
-An NVE simulation is particularly informative. In the absence of numerical and model problems,
+In an NVE simulation, particle number, volume and total energy are fixed in the ideal dynamics. With finite time steps, monitor the sum
 
 $$
 E_{\mathrm{total}}=E_{\mathrm{kinetic}}+E_{\mathrm{potential}}
 $$
 
-should be approximately conserved, and therefore
+for bounded fluctuations. Its long-term drift should be close to zero,
 
 $$
-\frac{dE_{\mathrm{total}}}{dt}\approx 0.
+\frac{E_{\mathrm{total}}(t_2)-E_{\mathrm{total}}(t_1)}{t_2-t_1}\approx 0.
 $$
 
-Significant systematic drift can indicate problems with the integration timestep, model precision, neighbor treatment, or the consistency of the predicted energy 
-and forces.
+Estimate the drift by fitting a slope over many samples and repeat with a shorter time step. A systematic trend may reflect integration error, limited precision, neighbor treatment or inconsistent energies
+and forces. Energy conservation alone cannot establish that the potential reproduces the correct physics.
 
 ## Classical force fields and ML potentials are complementary
 
-It is tempting to describe ML potentials as replacements for classical force fields, but I think that is the wrong way to view the problem, particularly for 
+Classical force-field development provides a useful starting point for selecting reference data and testing learned potentials, particularly for
 mineral simulations.
 
 Classical mineral force fields embody substantial physical and chemical knowledge:
@@ -701,11 +702,11 @@ $$
 \{\mathbf R_k\}\xrightarrow{\mathrm{DFT}}\{E_k,\mathbf F_k,\boldsymbol{\sigma}_k \}.
 $$
 
-We then divide these data into training, validation and genuinely independent test sets and train an ML potential such as MACE.
-The resulting model is first validated independently of the MD engine against electronic-structure calculations.
+Split by trajectory or structural family before fitting, and keep a final independent test set separate from active learning and model selection.
+Train the model and compare validation energies, forces and stresses with electronic-structure calculations outside the MD engine.
 If satisfactory, it is exported into a form compatible with GROMACS NNPot or the chosen LAMMPS interface and used for short MD simulations.
 Those simulations may reveal configurations that were poorly represented in the original dataset.
-We identify these configurations, calculate new DFT reference values, add them to the dataset and retrain.
+Select new configurations from development runs, obtain DFT labels, add them to the training set and repeat validation.
 
 The development cycle therefore becomes
 
@@ -714,22 +715,22 @@ $$
 \mathrm{MD}\rightarrow \mathrm{new\ configurations}\rightarrow \mathrm{DFT}}.
 $$
 
-Eventually, when the potential is sufficiently robust, we can move toward longer production simulations.
+After fixing the model and the simulation settings, evaluate them on the untouched test cases and compare relevant observables with independent data before longer production runs.
 
 This is not fundamentally different from iterative classical force-field development. What has changed is the mathematical representation of the potential and 
 the amount of reference data we can incorporate.
 
 ## Final perspective
 
-ANI provides an excellent demonstration of how a neural-network potential can communicate with GROMACS. It is relatively straightforward to wrap a TorchANI model, 
-convert units, export it through TorchScript, and allow GROMACS to obtain energies and forces.
+The ANI example illustrates the interface between a neural-network potential and GROMACS. A compatible wrapper must handle input order,
+unit conversion, TorchScript export and a consistent definition of energies and forces.
 But ANI-2x is not a general mineral potential because its elemental coverage does not include elements such as Si, Al, Fe or Na.
-For mineral applications, models such as MACE are much more interesting because the architecture can be 
+For mineral applications, architectures such as MACE can be
 trained specifically for the chemistry we need.
 
-If our system contains $\mathrm{Fe,\ Si,\ Al,\ O,\ H,\ Na},$
+For $\mathrm{Fe,\ Si,\ Al,\ O,\ H,\ Na}$, the training set must cover the relevant coordination environments, charge states, surfaces and solution conditions.
 
-But the fundamental scientific question has not changed.
+The fundamental scientific question is the same in both approaches.
 
 For classical force fields we ask:
 
@@ -747,8 +748,8 @@ $$
 }
 $$
 
-A small force RMSE is not the final answer. A sophisticated neural-network architecture is not the final answer. And simply being able to run the model inside GROMACS 
-or LAMMPS is not the final answer.
+A force RMSE summarizes errors on a particular set of configurations. Running the model in GROMACS or LAMMPS tests the software interface.
+The remaining question is whether the resulting dynamics reproduce the observables of interest.
 
 For mineral simulations, successful model development combines classical force-field expertise, representative reference data, a suitable ML architecture, and rigorous 
 physical validation.

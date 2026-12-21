@@ -5,7 +5,7 @@ data and predicting molecular properties to reviewing scientific literature and 
 However, using AI in research also raises important ethical questions. Responsible scientific practice requires 
 researchers to maintain accuracy, transparency, accountability, and research integrity. AI should therefore be 
 regarded as a tool that supports scientific work, rather than a replacement for human expertise and critical 
-judgement. As emphasised in Umeå University's guidance on generative AI, researchers remain responsible for the 
+judgement. As emphasised in Umeå University's [guidance on AI in research](https://www.umu.se/en/researcher/templates-and-tools/software-and-services/using-ai-in-research/), researchers remain responsible for the
 reliability and scientific validity of their work, regardless of whether AI tools have been used.
 
 **Bias and reliability** are important concerns when applying AI in chemistry. AI models learn from existing data, 
@@ -19,33 +19,33 @@ as scientific evidence without independent verification.
 
 **Data privacy and confidentiality** are equally important. Chemical research may involve unpublished experimental 
 results, confidential industrial collaborations, proprietary chemical information, or personal data. Uploading such 
-material to an external AI service may expose information to unauthorised parties or conflict with data protection 
-regulations, including the General Data Protection Regulation (GDPR). Umeå University therefore requires users to 
-assess the sensitivity of information before entering it into AI systems and to ensure that the chosen service is 
+material to an external AI service may breach confidentiality agreements. If it contains personal data,
+processing it may also be subject to the General Data Protection Regulation (GDPR). Before using an AI service,
+check what information you may share under your project agreements and university rules, and whether the service is
 approved for the relevant type of data. Researchers must also consider copyright restrictions when uploading scientific 
 articles, unpublished manuscripts, or other protected material. When uncertain, they should seek guidance before sharing 
 information with an AI tool.
 
 **Research integrity and transparency** require researchers to be open about how AI contributes to their scientific work. 
 AI may assist with improving scientific writing, developing computer code, exploring hypotheses, or creating illustrations, 
-but researchers must critically review the results and remain responsible for their accuracy. Presenting AI-generated analyses, 
-fabricated references, or invented experimental findings as genuine research undermines scientific integrity. Umeå University's 
-Faculty of Science and Technology policy for doctoral education specifically requires transparent disclosure of generative AI 
-use, including an AI declaration in doctoral theses. More generally, documenting which tools were used, for what purposes, 
+but researchers must critically review the results and remain responsible for their accuracy. Failing to disclose AI use when required,
+citing fabricated references or presenting invented results as measurements undermines scientific integrity. If you are a
+doctoral student, check the current faculty policy for any requirement to include an AI declaration in your thesis.
+For a course assignment, check which uses are permitted before you start. Documenting which tools were used, for what purposes,
 and how their outputs were verified supports reproducibility and scientific accountability. Researchers should also follow 
 applicable course instructions, journal policies, and publication requirements.
 
-**Reflecting on responsible AI use** is an essential part of developing good scientific judgement. Consider, for example, a 
-researcher who uses generative AI to suggest a synthetic pathway, interpret experimental results, or draft part of a chemistry 
-report. What ethical risks might arise from this use? Could the AI-generated information contain errors or biases? Is the 
-researcher permitted to share the underlying experimental data with the AI service? How should the AI contribution be verified 
-and acknowledged? These questions illustrate why responsible AI use involves more than obtaining useful results: it also 
-requires protecting research data, evaluating scientific reliability, maintaining transparency, and taking personal 
-responsibility for the conclusions presented.
+**Exercise on responsible AI use.** A student has unpublished concentration measurements from an industrial partner. The
+student wants to upload the data to an AI service, fit a reaction rate law and draft a paragraph for a course
+report. What permissions must the student check first? Which information could identify the partner or a person?
+Describe one way to check the fitted rate law against the measurements, including a check on the units of the rate constant.
+If this use is permitted, draft a two-sentence acknowledgement that distinguishes the AI contribution from the checks
+performed by the student. If sharing is prohibited, explain how the student could test the analysis code using
+synthetic data without disclosing the measurements.
 
 ## Sources and further reading
 
-- Umeå University, Faculty of Science and Technology. *Policy on the Use of Generative AI in Doctoral Education* (22 September 2026)
-- Umeå University. [*Using AI at work*](https://umeauniversity.sharepoint.com/sites/it-och-digitala-tjanster/SitePages/en/Att-anv%C3%A4nda-AI-p%C3%A5-jobbet.aspx) (22 October 2026). Guidance for staff on information security, confidentiality, copyright and transparency.
-- Umeå University. [*Rules on AI*](https://umeauniversity.sharepoint.com/sites/it-och-digitala-tjanster/SitePages/en/Regler-om-AI.aspx) (23 October 2026). Overview of the EU AI Act and human oversight.
+- Umeå University, Faculty of Science and Technology. *Policy on the Use of Generative AI in Doctoral Education* (22 September 2026). Consult the current faculty version for doctoral requirements.
+- Umeå University. [*Using AI at work*](https://umeauniversity.sharepoint.com/sites/it-och-digitala-tjanster/SitePages/en/Att-anv%C3%A4nda-AI-p%C3%A5-jobbet.aspx) (22 October 2026). Staff sign-in may be required. Guidance for staff on information security, confidentiality, copyright and transparency.
+- Umeå University. [*Rules on AI*](https://umeauniversity.sharepoint.com/sites/it-och-digitala-tjanster/SitePages/en/Regler-om-AI.aspx) (23 October 2026). Staff sign-in may be required. Overview of the EU AI Act and human oversight.
 - European Union. [*Regulation (EU) 2024/1689 (AI Act)*](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng), especially Article 4 on AI literacy.
