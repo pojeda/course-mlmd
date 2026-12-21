@@ -53,33 +53,23 @@ in your notebook.
      - Topic
    * - Monday, 18 Jan., 14:00–16:00
      - Module 1 (I), first part
-
    * - Tuesday, 19 Jan., 13:00–15:00
      - Module 1 (I), second part
-
    * - Monday, 25 Jan., 14:00-16:00 
      - Module 1 (II), first part
-
    * - Tuesday, 26 13:00–15:00
      - Module 1 (II), second part
-
    * - Monday, 1 Feb., 14:00-16:00 
      - Module 1 (III), first part
-
    * - Tuesday, 2 Feb. 13:00–15:00
      - Module 1 (III), second part
-
    * - Thursday, 4 Feb., 13:00-15:00 
      - Module 2 (I), first part
-
    * - Friday, 5 Feb. 13:00–15:00
      - Module 2 (I), second part
-
    * - Monday, 15 Feb., 14:00-16:00 
      - Module 2 (II), first part
-
    * - Tuesday,16 Feb. 13:00–15:00
      - Module 2 (II), second part
-
    * - Thursday,18 Feb. 13:00–15:00
      - Module 2 (III)
