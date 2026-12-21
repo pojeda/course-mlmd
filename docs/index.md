@@ -1,26 +1,26 @@
 ## Course Overview
 
-Welcome to the Machine Learning and Deep Learning for Biomolecular Systems and Material Science course. This 
-program will equip you with the basic knowledge and skills to apply ML techniques to areas such as molecular design, 
+Welcome to the Machine Learning and Deep Learning for Biomolecular Systems and Materials Science course. This 
+course introduces machine learning (ML) for chemical engineering, with applications in molecular design,
 property prediction, molecular structure prediction, and materials discovery.
 
 ## Prerequisites
 
-One can work with Python workflows in different manners, one of them is by running Python scripts on the 
-terminal (not allowed on login nodes) ``python script.py``, but here one will need to change back and forth from 
-the command line to a text editor if the script needs to be modified. 
+You will need basic Python skills and, for the HPC2N exercises, access to a compute project. You can run
+a Python script with ``python script.py`` in a terminal on an allocated compute node. Reserve login nodes
+for tasks such as editing files and submitting jobs.
 
-A more interactive manner to work with Python workflows is by using Jupyter notebooks which are supported 
-on Kebnekaise. You can login [HPC2N Portal](https://docs.hpc2n.umu.se/tutorials/connections/#open__ondemand){:target="_blank"}
-using your HPC2N credentials. Then you can start a 
-[Jupyter interactive App](https://docs.hpc2n.umu.se/tutorials/connections/#interactive__apps__-__jupyter__notebook){:target="_blank"} 
-where you can choose either a CPU node (``any``) or a GPU node (``any_gpu``) to run your code. 
+Jupyter notebooks let you edit code, run it and inspect results in the same window. To use Jupyter
+on Kebnekaise, log in to the [HPC2N Portal](https://portal.hpc2n.umu.se/){:target="_blank"}
+using your HPC2N credentials. Under Interactive Apps, choose
+[Jupyter Notebook](https://docs.hpc2n.umu.se/tutorials/connections/#interactive__apps__-__jupyter__notebook){:target="_blank"} 
+and select your project and run time. A CPU node (``any``) is sufficient for Day 1. Select ``any GPU`` for the optional timing comparison.
 
-When you enter the Jupyter session, you can start new terminals or new Jupyter noteboosk.
+Once the job starts, connect to Jupyter to open a terminal or create a notebook.
 
-### Example for the Day1 
+### Example for Day 1
 
-On a terminal in the Jupyter interactive App, execute the following commands (copy and paste):
+In a Jupyter terminal, check that the example modules below are available for your session. Use the same Python environment when you relaunch Jupyter.
 
 ```bash
 ml GCCcore/13.2.0 JupyterLab/4.2.0  CUDA/12.6.0                                                                                               
@@ -28,10 +28,10 @@ ml GCCcore/13.2.0 JupyterLab/4.2.0  CUDA/12.6.0
 python -m venv day1                                                                                                                           
 source day1/bin/activate                                                                                                                      
                                                                                                                                               
-pip install --no-cache-dir --no-build-isolation ipykernel                                                                                     
-pip install --no-cache-dir scikit-learn numpy                                                                                                 
-pip install --no-cache-dir matplotlib                                                                                                         
-pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126                                    
+python -m pip install --no-cache-dir ipykernel                                                                                     
+python -m pip install --no-cache-dir scikit-learn numpy                                                                                                 
+python -m pip install --no-cache-dir matplotlib                                                                                                         
+python -m pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126                                    
 python -m ipykernel install --user --name=day1
 ```
 
@@ -39,7 +39,8 @@ Then, create a new Jupyter notebook selecting the kernel ``day1`` that you recen
 the kernel is working by executing 
 
 ```python
-print("Hello world")
+import numpy, sklearn, matplotlib, torch
+print("PyTorch:", torch.__version__, "CUDA available:", torch.cuda.is_available())
 ```
 
 in your notebook. 

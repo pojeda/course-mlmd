@@ -4,7 +4,7 @@ Before exploring machine learning applications in chemical engineering, molecula
 materials research, this module introduces the concepts needed to understand and evaluate
 data-driven models. It covers the main learning approaches, data preparation, model selection,
 validation, and neural network fundamentals. The emphasis is on sound scientific reasoning:
-choosing an appropriate method and determining whether its predictions can be trusted.
+choosing an appropriate method and determining whether its predictions can be trusted. 
 
 ## Learning Objectives
 
@@ -86,7 +86,7 @@ $f_{\theta}$ is the prediction model, and $\ell$ measures prediction error.
     from sklearn.linear_model import LinearRegression
     from sklearn.metrics import mean_squared_error
 
-    # Columns: molecular weight, polar surface area, and estimated logP.
+    # Columns: molar mass (g/mol), polar surface area (Å²), and estimated logP.
     X = np.array([
         [180.1, 45.2, 1.2],
         [250.3, 60.1, 2.5],
@@ -112,7 +112,7 @@ $f_{\theta}$ is the prediction model, and $\ell$ measures prediction error.
     mse = mean_squared_error(y_test, y_pred)
     print(f"Test MSE (illustrative only): {mse:.3f}")
 
-    # Predict the target for a hypothetical molecule with the same descriptors.
+    # Predict for a hypothetical molecule using the same feature order and units.
     new_molecule = np.array([[240.0, 55.0, 2.1]])
     prediction = model.predict(new_molecule)
     print("Predicted solubility:", prediction[0])
@@ -291,7 +291,7 @@ that can serve as an ML input feature.
         ],
         "property": [
             -0.31, -0.17, -2.13, -0.24, -1.46,
-            -0.31, np.nan, 50.0  # Artificial extreme value
+            -0.31, np.nan, 50.0  # deliberately introduced  error
         ]
     })
 
@@ -319,10 +319,10 @@ that can serve as an ML input feature.
     print("\nSummary statistics:")
     print(data.describe())
 
-    # 6. Remove missing targets and invalid molecular structures.
-    data = data.dropna(subset=["smiles", "property"])
+    # 6. Check structures before dropping missing targets. The invalid SMILES should trigger a parse error in the RDKit log.
+    valid = data["smiles"].map(lambda s: isinstance(s, str) and bool(s.strip()) and Chem.MolFromSmiles(s) is not None)
     data = data.loc[
-        data["smiles"].map(lambda s: Chem.MolFromSmiles(s) is not None)
+        valid & data["property"].notna()
     ].copy()
 
     # 7. Flag extreme targets using the interquartile range (IQR).
@@ -334,8 +334,8 @@ that can serve as an ML input feature.
     print("\nPotential outliers:")
     print(data.loc[data["possible_outlier"]])
 
-    # Use the non-outlier subset solely to illustrate a cleaning decision.
-    data_clean = data.loc[~data["possible_outlier"]].copy()
+    # Only the example’s known recording error is excluded. Retain any other flagged values.
+    data_clean = data.loc[data["molecule_name"] != "Large outlier"].copy()
     print("\nCleaned data:")
     print(data_clean)
 
@@ -536,7 +536,7 @@ Random Split:
   Test  -> Phenol    (benzene Murcko scaffold)
 
   The training and test compounds contain closely related
-  structural frameworks, making the prediction task easier.
+  structural frameworks, which can make prediction easier.
 ```
 
 ```text
@@ -707,7 +707,7 @@ guide expensive experiments or safety-critical decisions.
 **Appropriate model complexity:**
 
 * The model is expressive enough to capture important trends without excessive flexibility
-* Achieves strong performance on both training and test data
+* Achieves good performance on both training and representative validation data
 * Learns meaningful relationships while avoiding excessive sensitivity to noise
 * Generalizes well to new examples that were not used during training
 
@@ -743,10 +743,13 @@ and variance. Their balance is assessed using held-out predictions.
     good_model = np.poly1d(np.polyfit(X, y, 2))
 
     # Overfitting model: Very high-degree polynomial
-    overfit_model = np.poly1d(np.polyfit(X, y, 15))
+    overfit_model = np.polynomial.Polynomial.fit(X, y, 15)
 
     # 3. Create smooth plotting grid
     X_plot = np.linspace(0, 10, 500)
+    true_curve = 0.5 * X_plot**2 - 2 * X_plot + 3
+    for degree, fitted in [(1, underfit_model), (2, good_model), (15, overfit_model)]:
+        print(f"Degree {degree}, MSE against the true curve: {np.mean((fitted(X_plot) - true_curve)**2):.3f}")
 
     # 4. Visualize results
     plt.figure(figsize=(10, 6))
@@ -763,7 +766,7 @@ and variance. Their balance is assessed using held-out predictions.
     # Good fit curve
     plt.plot(X_plot, good_model(X_plot), linewidth=2, label="Good fit (degree 2)")
 
-    # Overfitting curve
+    # High-complexity curve
     plt.plot(
         X_plot, overfit_model(X_plot), linestyle=":", linewidth=2,
         label="High complexity (degree 15)"
@@ -835,7 +838,7 @@ Validation accuracy -> High and close to training
     import matplotlib.pyplot as plt
 
     from sklearn.model_selection import learning_curve, KFold
-    from sklearn.preprocessing import PolynomialFeatures
+    from sklearn.preprocessing import PolynomialFeatures, StandardScaler
     from sklearn.pipeline import make_pipeline
     from sklearn.linear_model import LinearRegression
 
@@ -849,7 +852,7 @@ Validation accuracy -> High and close to training
     y += np.random.normal(0, 4, 100)
 
     # 2. Define an intentionally complex model
-    model = make_pipeline(PolynomialFeatures(degree=10), LinearRegression())
+    model = make_pipeline(StandardScaler(), PolynomialFeatures(degree=10, include_bias=False), LinearRegression())
 
     # 3. Define cross-validation
     cv = KFold(n_splits=5, shuffle=True, random_state=42)
@@ -967,7 +970,7 @@ model.fit(X_train, y_train)
 ```
 
 **L2 Regularization (Ridge)**: Penalizes large model parameters by adding the squared magnitude of
-the weights to the loss function. This helps reduce model complexity and improves generalization.
+the weights to the loss function. This shrinks the fitted coefficients and can improve generalization.
 
 $$
 \mathcal{L}(\mathbf{w}) = \mathcal{L}_{\mathrm{data}}(\mathbf{w})
@@ -1029,9 +1032,9 @@ sensitive to feature scale. Fit the scaler only on training data, as shown.
 
 #### 3. Cross-Validation
 
-Cross-validation is a widely used technique for evaluating machine learning models more reliably,
-especially when the available dataset is limited. Instead of performing a single train-test split,
-the data is divided into multiple subsets, allowing the model to be trained and validated several
+Cross-validation helps detect overfitting and choose model complexity. It does not regularize the model by itself.
+Keep the final test set separate. Within the development set,
+divide the data into subsets so that each candidate can be trained and validated several
 times on different portions of the dataset. See below for more details on cross-validation.
 
 #### 4. Feature Selection
@@ -1126,7 +1129,7 @@ retaining the weights from the final epoch. Patience is a tuning choice.
 
 Dropout is a regularization method designed to improve the generalization of neural networks.
 During training, a proportion of neuron activations is randomly set to zero at each iteration.
-This prevents the network from depending too strongly on particular neurons or pathways and
+This can reduce dependence on particular neurons or pathways and
 encourages more distributed feature representations. During validation and prediction, dropout
 is disabled and activations are handled deterministically.
 
@@ -1160,7 +1163,7 @@ equal folds. The model is fitted $K$ times, each time using $K-1$ folds for trai
 the remaining fold for validation. Report the mean and variability of the $K$ scores.
 These are *validation* folds, not separate final test sets.
 
-![CV](../images/cross-validation.png){: style="width: 600px;"}
+![Training and validation folds in cross-validation](../images/cross-validation.png){: style="width: 600px;"}
 
 ??? note "Example"
 
@@ -1209,7 +1212,7 @@ observations.
 Leave-one-out cross-validation (LOOCV) holds out one sample at a time. For $n$
 observations, this requires fitting $n$ models, each trained on $n-1$ observations.
 It makes extensive use of the data but may be computationally expensive and can yield
-a high-variance estimate of generalization error.
+a high-variance estimate of generalization error. Use a per-sample loss such as absolute error. $R^2$ is undefined for a single observation.
 
 ### Time Series Cross-Validation
 
@@ -1263,7 +1266,7 @@ y_pred = np.array([2.5, 2.8, 4.2, 4.5])
 mae = mean_absolute_error(y_true, y_pred)
 print(f"MAE: {mae:.3f}")
 
-# Interpretation: Average prediction error in original units
+# Interpretation: Mean absolute prediction error in the original units
 # Lower is better
 # Less sensitive to large errors than MSE, but not immune to outliers
 ```
@@ -1313,7 +1316,7 @@ error with the error of a constant predictor that uses the mean of the evaluatio
 targets. An $R^2$ of 1 indicates perfect predictions, 0 matches that constant
 baseline, and a negative value indicates worse performance. Values depend on
 the variability of the evaluated targets, so $R^2$ alone is insufficient for
-comparing results across datasets.
+comparing results across datasets. The formula below is undefined for constant evaluation targets.
 
 $$
 R^2 = 1 - \frac{\sum_{i=1}^{n} (y_i - \hat{y}_i)^2}{\sum_{i=1}^{n} (y_i - \bar{y})^2}
@@ -1401,8 +1404,8 @@ import matplotlib.pyplot as plt
 y_true = [0, 0, 0, 1, 1, 1, 1, 1]
 y_pred = [0, 0, 1, 1, 1, 0, 1, 0]
 
-cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
-disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=['Inactive', 'Active'])
+cm = confusion_matrix(y_true, y_pred, labels=[1, 0])
+disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=['Active', 'Inactive'])
 disp.plot()
 plt.show()
 ```
@@ -1415,7 +1418,7 @@ $$
 \mathrm{Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}
 $$
 
-Precision measures how many predicted positive cases are actually correct:
+Precision measures the fraction of predicted positive cases that are correct.
 
 $$
 \mathrm{Precision} = \frac{TP}{TP + FP}
@@ -1428,8 +1431,8 @@ $$
 \mathrm{Recall} = \frac{TP}{TP + FN}
 $$
 
-The F1-score combines precision and recall into a single metric using their
-harmonic mean:
+Specificity is $TN/(TN+FP)$. Binary balanced accuracy is the mean of sensitivity and specificity.
+The F1-score is the harmonic mean of precision and recall.
 
 $$
 F_1 = 2 \cdot \frac{\mathrm{Precision} \cdot \mathrm{Recall}}{\mathrm{Precision} + \mathrm{Recall}}
@@ -1437,10 +1440,10 @@ $$
 
 The F1-score emphasizes the positive class and is useful when both precision
 and recall matter. It does not include true negatives and should not be used
-alone when false positives and false negatives have very different costs.
+alone when false positives and false negatives have very different costs. Here `zero_division=0` returns zero for undefined scores.
 
 ```python
-from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score)
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, precision_score, recall_score, f1_score
 
 y_true = [0, 0, 0, 1, 1, 1, 1, 1]
 y_pred = [0, 0, 1, 1, 1, 0, 1, 0]
@@ -1451,6 +1454,7 @@ recall = recall_score(y_true, y_pred, zero_division=0)
 f1 = f1_score(y_true, y_pred, zero_division=0)
 
 print(f"Accuracy:  {accuracy:.3f}  - (TP + TN) / Total")
+print(f"Balanced accuracy: {balanced_accuracy_score(y_true, y_pred):.3f}")
 print(f"Precision: {precision:.3f} - TP / (TP + FP) - How many predicted positives are correct?")
 print(f"Recall:    {recall:.3f}    - TP / (TP + FN) - How many actual positives did we identify?")
 print(f"F1-score:  {f1:.3f} - Harmonic mean of precision and recall")
@@ -1537,8 +1541,8 @@ predictions are calibrated or which decision threshold to use.
 
     # 7. AUC interpretation
     print("\nAUC Interpretation:")
-    print("1.0  -> Perfect classifier")
-    print("0.5  -> Random guessing")
+    print("1.0  -> Every positive ranks above every negative")
+    print("0.5  -> Chance-level ranking overall")
     print("<0.5 -> Positive and negative scores tend to be reversed")
     ```
 
@@ -1547,7 +1551,7 @@ predictions are calibrated or which decision threshold to use.
 The precision–recall (PR) curve displays precision versus recall as the decision
 threshold varies. It is particularly useful when the positive class is rare,
 because it highlights the tradeoff between finding positive cases and limiting
-false alarms. Its baseline precision is approximately the positive-class prevalence.
+false alarms. The horizontal reference line is the positive-class prevalence. Average precision (AP) weights precision by each increase in recall.
 
 Examples include:
 
@@ -1615,8 +1619,8 @@ Examples include:
 
     # 7. Interpretation
     print("\nInterpretation:")
-    print("- High precision means few false positives")
-    print("- High recall means few false negatives")
+    print("- High precision means a small fraction of predicted positives are false alarms")
+    print("- High recall means a small fraction of actual positives are missed")
     print("- Precision-Recall curves are especially useful")
     print("  for imbalanced datasets")
     ```
@@ -1636,7 +1640,7 @@ Examples include:
 * **Rare positive class:** precision, recall, and average precision (PR performance)
 * **Ranking across thresholds:** ROC-AUC, with class prevalence also reported
 * **Unequal error costs:** choose a decision threshold based on the scientific or
-  operational cost of false positives and false negatives
+  operational cost of false positives and false negatives, using validation data
 
 **For chemical and molecular applications:**
 
@@ -1662,8 +1666,8 @@ such as neural network weights or linear regression coefficients. Examples inclu
 * kernel and penalty settings in support vector machines (SVMs).
 
 Select a simple baseline first. Perform hyperparameter optimization on the training
-portion using cross-validation; do not use the final test set to choose the search space
-or tune the model. The examples below use synthetic data to demonstrate the interfaces.
+portion using cross-validation. Keep the final test set separate when choosing the search space
+or tuning the model. Run the searches in order in one notebook, compare cross-validation MAE on the same split and test only the selected model.
 
 ### Grid Search
 
@@ -1695,7 +1699,7 @@ grid_search = GridSearchCV(
     param_grid=param_grid,
     cv=3,
     scoring="neg_mean_absolute_error",
-    n_jobs=-1
+    n_jobs=1  # Increase according to your CPU allocation.
 )
 
 grid_search.fit(X_train, y_train)
@@ -1703,9 +1707,9 @@ grid_search.fit(X_train, y_train)
 print(f"Best parameters: {grid_search.best_params_}")
 print(f"Best cross-validation MAE: {-grid_search.best_score_:.3f}")
 
-# Use best model
-best_model = grid_search.best_estimator_
-print(f"Held-out test R²: {best_model.score(X_test, y_test):.3f}")
+# Save the fitted candidate for the final comparison.
+candidates = {"grid": grid_search}
+# Run the random search next, then optionally the Bayesian search.
 ```
 
 ### Random Search
@@ -1739,7 +1743,7 @@ random_search = RandomizedSearchCV(
     n_iter=10,  # Increase for a more thorough search.
     cv=3,
     scoring="neg_mean_absolute_error",
-    n_jobs=-1,
+    n_jobs=1,
     random_state=42,
     verbose=0
 )
@@ -1748,62 +1752,70 @@ random_search.fit(X_train, y_train)
 
 print(f"Best parameters: {random_search.best_params_}")
 print(f"Best cross-validation MAE: {-random_search.best_score_:.3f}")
-print(f"Held-out test R²: {random_search.score(X_test, y_test):.3f}")
+candidates["random"] = random_search  # Run the grid search first.
 ```
 
-### Bayesian Optimization
+??? info "Advanced: Bayesian optimization"
 
-Bayesian optimization uses results from previous trials to select promising new
-hyperparameter combinations. It is especially useful when each evaluation is
-computationally expensive. The optional example uses `scikit-optimize`, which can
-be installed with `pip install scikit-optimize`.
+    Bayesian optimization uses results from previous trials to select promising new
+    hyperparameter combinations. It is especially useful when each evaluation is
+    computationally expensive. The optional example uses `scikit-optimize`, which can
+    be installed with `%pip install scikit-optimize` in Jupyter.
+
+    ```python
+    from skopt import BayesSearchCV
+    from skopt.space import Real, Integer
+    from sklearn.datasets import make_regression
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.model_selection import train_test_split
+
+    X, y = make_regression(n_samples=250, n_features=8, noise=15, random_state=42)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+
+    # Define search space
+    search_spaces = {
+        "n_estimators": Integer(30, 120),
+        "max_depth": Integer(3, 15),
+        "min_samples_leaf": Integer(1, 4),
+        "max_features": Real(0.3, 1.0)
+    }
+
+    bayes_search = BayesSearchCV(
+        RandomForestRegressor(random_state=42, n_jobs=1),
+        search_spaces,
+        n_iter=10,
+        cv=3,
+        scoring="neg_mean_absolute_error",
+        n_jobs=1,
+        random_state=42
+    )
+
+    bayes_search.fit(X_train, y_train)
+    print(f"Best parameters: {bayes_search.best_params_}")
+    print(f"Best cross-validation MAE: {-bayes_search.best_score_:.3f}")
+    candidates["bayesian"] = bayes_search
+    ```
 
 ```python
-from skopt import BayesSearchCV
-from skopt.space import Real, Integer
-from sklearn.datasets import make_regression
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
-
-X, y = make_regression(n_samples=250, n_features=8, noise=15, random_state=42)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42
-)
-
-# Define search space
-search_spaces = {
-    "n_estimators": Integer(30, 120),
-    "max_depth": Integer(3, 15),
-    "min_samples_leaf": Integer(1, 4),
-    "max_features": Real(0.3, 1.0)
-}
-
-bayes_search = BayesSearchCV(
-    RandomForestRegressor(random_state=42, n_jobs=1),
-    search_spaces,
-    n_iter=10,
-    cv=3,
-    scoring="neg_mean_absolute_error",
-    n_jobs=-1,
-    random_state=42
-)
-
-bayes_search.fit(X_train, y_train)
-
-print(f"Best parameters: {bayes_search.best_params_}")
-print(f"Best cross-validation MAE: {-bayes_search.best_score_:.3f}")
-print(f"Held-out test R²: {bayes_search.score(X_test, y_test):.3f}")
+# Run once after the searches. The highest best_score_ gives the lowest cross-validation MAE.
+from sklearn.metrics import mean_absolute_error
+winner = max(candidates, key=lambda name: candidates[name].best_score_)
+best_model = candidates[winner].best_estimator_
+print("Selected search:", winner)
+print(f"Held-out test MAE: {mean_absolute_error(y_test, best_model.predict(X_test)):.3f}")
 ```
 
-## 7. Neural Networks Basics
+## 7. Neural Network Basics
 
 Artificial neural networks build predictions by applying successive learned transformations
-to an input vector. A feedforward network contains an input layer, one or more hidden
-layers, and an output layer. Each hidden layer combines a linear transformation with a
+to an input vector. A typical multilayer feedforward network contains an input layer, one or more hidden
+layers, and an output layer. Each hidden layer combines an affine transformation (weights and biases) with a
 nonlinear activation function, allowing the model to represent relationships more
 complex than those captured by ordinary linear regression.
 
-For hidden layer $\ell$, a common operation is
+For the transformation from layer $\ell$ to layer $\ell+1$, a common operation is
 
 $$
 \mathbf{h}^{(\ell+1)} =
@@ -1929,7 +1941,7 @@ scores = cross_val_score(pipeline, X, y, cv=cv, scoring="r2")
 print(f"Mean CV R²: {scores.mean():.3f}")
 ```
 
-### Not Using Validation Set
+### Using the Test Set for Model Selection
 
 Repeatedly choosing hyperparameters based on test-set results makes that set part
 of the model selection process. Reserve the test set until the end of development.
@@ -2011,10 +2023,10 @@ def validate_data(X, y):
         raise ValueError("X must be a 2D feature matrix")
     if X.shape[0] != y.shape[0]:
         raise ValueError("X and y have different numbers of samples")
-    if X.shape[0] == 0:
+    if X.size == 0:
         raise ValueError("Empty dataset")
 
-    # Check for NaN
+    # Check for NaN and infinity
     if not np.isfinite(X).all() or not np.isfinite(y).all():
         raise ValueError("X or y contains NaN or infinite values")
 
@@ -2102,7 +2114,7 @@ package versions, data splits, and training settings alongside the results.
 * **Both training and validation performance poor:** investigate underfitting,
   noisy targets, and unsuitable features
 * **Validation performance unexpectedly better than training:** review the
-  metrics, regularization, data split, and possible leakage; it is not proof of leakage
+  metrics, regularization and data split. Check for leakage before drawing conclusions
 * **Large variation across validation folds:** investigate sample size,
   heterogeneous data, and model instability
 * **Nearly perfect performance:** check task difficulty, duplicate samples,

@@ -8,7 +8,7 @@
 * Implement, train, and evaluate molecular models using PyTorch.
 * Identify data leakage, overfitting, and limitations of molecular representations.
 * Compare feedforward, convolutional, recurrent, and multi-task models.
-* Apply transfer learning and interpret predictions with appropriate caution.
+* Explain when transfer learning may help and interpret predictions with appropriate caution.
 
 ## 1. Deep Learning Fundamentals
 
@@ -44,7 +44,7 @@ patterns from tokenized SMILES strings, provided enough suitable training data.
 ```text
 Input: "CC(=O)OC1=CC=CC=C1C(=O)O" (aspirin)
 
-The model learns associations such as:
+Patterns a model might learn from data include
 
 - Aromatic rings → hydrophobic regions
 - Carboxyl groups → polar regions
@@ -90,7 +90,7 @@ In materials science, neural networks can learn relationships between atomic arr
 and properties such as formation energy, band gap, or elastic response. Crystal models must
 account for periodic boundary conditions: atoms at opposite faces of a unit cell can be
 neighbors in the infinite crystal. Graph-based models can explicitly represent these
-periodic neighbor connections, unlike a simple fixed-length descriptor model.
+periodic neighbor connections. Structure-based descriptors can also include periodic neighbors.
 
 Machine-learned interatomic potentials approximate the potential energy as a function
 of atomic positions and species. When the learned energy is differentiable, forces are
@@ -98,11 +98,11 @@ obtained by automatic differentiation:
 
 $$
 \mathbf{F}_i = -\nabla_{\mathbf{r}_i} E_{\theta}
-\left(\{\mathbf{r}_j,Z_j\}\right).
+\left(\{\mathbf{r}_j,Z_j\},\mathbf{A}\right).
 $$
 
 Here, $\mathbf{r}_i$ is the position of atom $i$, $Z_j$ denotes atomic species,
-and $\theta$ represents the learned parameters. Molecular dynamics still requires
+$\mathbf{A}$ contains the lattice vectors for a periodic system, and $\theta$ denotes the learned parameters. Molecular dynamics still requires
 numerical time integration; the model changes how energies and forces are evaluated.
 
 ### 1.2 Neural Network Basics
@@ -155,7 +155,7 @@ of molecular features.
 
 The output layer generates the final prediction.
 
-* **Regression tasks:** typically use a single neuron with a linear activation function.
+* **Single-target regression:** typically uses a single output with a linear activation.
 * **Binary classification:** typically uses one logit during training.
 * **Multiclass classification:** typically uses one logit per class.
 
@@ -170,13 +170,13 @@ In PyTorch, use raw logits with numerically stable classification losses.
 Given an input vector:
 
 $$
-\mathbf{x} = [x_1, x_2, \dots, x_n]
+\mathbf{x} = [x_1, x_2, \dots, x_n]^T
 $$
 
 a weight vector:
 
 $$
-\mathbf{w} = [w_1, w_2, \dots, w_n]
+\mathbf{w} = [w_1, w_2, \dots, w_n]^T
 $$
 
 and a bias term $b$, the neuron computes the affine transformation:
@@ -221,9 +221,10 @@ where:
 * $f$ is the activation function applied element-wise.
 
 With the convention used here, columns of $\mathbf{A}^{[l]}$ correspond to samples and rows
-to features, so $\mathbf{A}^{[0]} = \mathbf{X}$ has shape (features, samples).
+to features, so $\mathbf{A}^{[0]} = \mathbf{X}$ has shape (features, samples). 
+The PyTorch models in Section 2 use the opposite order, (samples, features).
 
-**Forward Propagation Example:**
+**Forward propagation.** Run this cell first. The NumPy examples through Section 1.5 share `np` and the network functions in this notebook.
 
 ??? note "Example"
 
@@ -255,35 +256,35 @@ to features, so $\mathbf{A}^{[0]} = \mathbf{X}$ has shape (features, samples).
         return A3, cache
     ```
 
-##### Universal Approximation Theorem
+??? info "Advanced: what the universal approximation theorem guarantees"
 
-The Universal Approximation Theorem establishes the expressive capacity of certain
-neural networks. Under appropriate assumptions on the activation function, a
-feedforward network with one sufficiently wide hidden layer can approximate any
-continuous function on a compact domain to arbitrary accuracy. For a continuous
-function $f$ on a compact set $K$ and any $\varepsilon>0$, there exists a
-network $g$ such that
+    The Universal Approximation Theorem establishes the expressive capacity of certain
+    neural networks. Under appropriate assumptions on the activation function, a
+    feedforward network with one sufficiently wide hidden layer can approximate any
+    continuous function on a compact domain to arbitrary accuracy. For a continuous
+    function $f$ on a compact set $K$ and any $\varepsilon>0$, there exists a
+    network $g$ such that
 
-$$
-\sup_{\mathbf{x}\in K}|f(\mathbf{x})-g(\mathbf{x})|<\varepsilon.
-$$
+    $$
+    \sup_{\mathbf{x}\in K}|f(\mathbf{x})-g(\mathbf{x})|<\varepsilon.
+    $$
 
-A one-hidden-layer network can be written as
+    A one-hidden-layer network can be written as
 
-$$
-g(x) = \sum_{i=1}^{N} a_i \, \sigma(\mathbf{w}_i^\top \mathbf{x} + b_i),
-$$
+    $$
+    g(\mathbf{x}) = \sum_{i=1}^{N} a_i \, \sigma(\mathbf{w}_i^\top \mathbf{x} + b_i),
+    $$
 
-where $\sigma$ is an appropriate nonlinear activation function, $a_i$ are output
-weights, $\mathbf{w}_i$ are input weights, and $b_i$ are biases. The theorem
-does not guarantee that such a network can be trained efficiently, nor that
-it will generalize to new molecular structures (Cybenko, 1989; Hornik, 1991).
+    where $\sigma$ is an appropriate nonlinear activation function, $a_i$ are output
+    weights, $\mathbf{w}_i$ are input weights, and $b_i$ are biases. The theorem
+    does not guarantee that such a network can be trained efficiently, nor that
+    it will generalize to new molecular structures (Cybenko, 1989; Hornik, 1991).
 
 ### 1.3 Activation Functions
 
 Activation functions introduce non-linearity into neural networks, allowing them to learn
-complex and highly non-linear relationships in data. Without activation functions, a deep 
-neural network would behave like a linear model regardless of its depth.
+complex relationships in data. Composing affine layers without any nonlinearity
+still gives a single affine transformation, regardless of depth.
 
 #### ReLU (rectified linear unit)
 
@@ -324,7 +325,7 @@ def relu(x):
     return np.maximum(0, x)
 
 def relu_derivative(x):
-    return (x > 0).astype(float)
+    return np.asarray(x > 0, dtype=float)
 ```
 
 #### Leaky ReLU
@@ -351,7 +352,7 @@ $$
 
 ##### Advantages
 
-* Reduces the risk of dead neurons, since the gradient is never exactly zero
+* Reduces the risk of dead neurons by allowing a nonzero slope for negative inputs
 * Maintains a small gradient for negative values
 
 ```python
@@ -364,7 +365,7 @@ def leaky_relu_derivative(x, alpha=0.01):
 
 #### ELU (exponential linear unit)
 
-ELU is a smooth alternative that saturates to a negative value rather than growing linearly:
+For $\alpha>0$, ELU approaches $-\alpha$ as its input becomes very negative.
 
 $$
 f(x) =
@@ -386,10 +387,10 @@ $$
 
 ```python
 def elu(x, alpha=1.0):
-    return np.where(x > 0, x, alpha * (np.exp(x) - 1))
+    return np.where(x > 0, x, alpha * np.expm1(np.minimum(x, 0)))
 
 def elu_derivative(x, alpha=1.0):
-    return np.where(x > 0, 1.0, alpha * np.exp(x))
+    return np.where(x > 0, 1.0, alpha * np.exp(np.minimum(x, 0)))
 ```
 
 #### Sigmoid
@@ -420,7 +421,7 @@ $$
 
 ```python
 def sigmoid(x):
-    return 1 / (1 + np.exp(-x))
+    return np.exp(-np.logaddexp(0.0, -x))  # Avoid overflow for large negative inputs.
 
 def sigmoid_derivative(x):
     s = sigmoid(x)
@@ -443,7 +444,7 @@ $$
 
 ##### Advantages
 
-* Zero-centered outputs improve optimization compared to sigmoid
+* Outputs of either sign can aid optimization compared with sigmoid
 * Produces stronger gradients near the origin, where $f'(0) = 1$ compared with $0.25$ for
   sigmoid
 
@@ -465,18 +466,18 @@ Softmax converts a vector of raw scores $\mathbf{x} \in \mathbb{R}^{K}$ into a p
 distribution over $K$ classes:
 
 $$
-f(x_i) = \frac{e^{x_i}}{\sum_{j=1}^{K} e^{x_j}}, \qquad i = 1, \dots, K
+\operatorname{softmax}(\mathbf{x})_i = \frac{e^{x_i}}{\sum_{j=1}^{K} e^{x_j}}, \qquad i = 1, \dots, K
 $$
 
 ##### Properties
 
-* Outputs are positive and  probabilities sum to 1
+* Outputs are positive and sum to 1
 * Commonly used in the output layer for multi-class classification
 
 ```python
-def softmax(x):
-    exp_x = np.exp(x - np.max(x, axis=0, keepdims=True))  # Numerical stability
-    return exp_x / np.sum(exp_x, axis=0, keepdims=True)
+def softmax(x, axis=0):  # Classes in rows by default. Use axis=1 for (samples, classes).
+    exp_x = np.exp(x - np.max(x, axis=axis, keepdims=True))  # Numerical stability
+    return exp_x / np.sum(exp_x, axis=axis, keepdims=True)
 ```
 
 #### Activation Function Selection Guide
@@ -484,17 +485,17 @@ def softmax(x):
 | Layer Type                                  | Recommended Activation | Reason                                                  |
 | ------------------------------------------- | ---------------------- | ------------------------------------------------------- |
 | Hidden layers (general)                     | ReLU                   | Fast, simple, and effective for deep networks           |
-| Hidden layers (negative features important) | Leaky ReLU / ELU       | Preserves gradients for negative inputs                 |
+| Hidden layers (negative inputs)             | Leaky ReLU / ELU       | Allows gradients for negative pre-activations            |
 | Output (regression)                         | Linear                 | Allows unrestricted output values                       |
-| Output (binary classification)              | Sigmoid                | Produces probabilities in the range $[0,1]$             |
-| Output (multi-class classification)         | Softmax                | Generates a probability distribution across classes     |
+| Binary classification at inference          | Sigmoid                | Converts a single logit to a probability                 |
+| Multiclass classification at inference      | Softmax                | Converts class logits to probabilities                  |
 | Recurrent neural networks                   | Tanh                   | Zero-centered and bounded activations improve stability |
 
 ### 1.4 Loss Functions and Backpropagation
 
 Loss functions measure how well a neural network's predictions match the true target values.
-During training, the model adjusts its parameters to minimize the loss, thereby improving
-prediction accuracy.
+During training, the optimizer adjusts the parameters to reduce the training loss.
+Use separate validation data to assess whether the changes improve generalization.
 
 The choice of loss function depends on the type of problem being solved, such as regression or
 classification.
@@ -550,12 +551,12 @@ $$
 
 ##### Advantages
 
-* Less sensitive to outliers than MSE: because the gradient does not grow with the error, a
-  single badly mispredicted sample cannot dominate the parameter updates
+* Less sensitive to large residuals than MSE. The absolute derivative with respect to a prediction
+  is $1/n$ for any nonzero residual. The parameter gradient still depends on the input and the model.
 
 ##### Disadvantages
 
-* Non-smooth derivative near zero can slow optimization
+* Nondifferentiable at zero error, where a subgradient is used
 * Gradients do not increase for large errors
 
 ##### Typical Use Cases
@@ -601,7 +602,7 @@ sigmoid transformation and binary cross-entropy in a numerically stable way.
 ```python
 def binary_crossentropy(y_true, y_pred):
     epsilon = 1e-15  # Prevent log(0)
-    y_pred = np.clip(y_pred, epsilon, 1 - epsilon)
+    y_pred = np.clip(np.asarray(y_pred, dtype=float), epsilon, 1 - epsilon)
 
     return -np.mean(
         y_true * np.log(y_pred) +
@@ -634,7 +635,7 @@ indices and raw logits, without an explicit softmax in the model.
 
 ##### Typical Use Cases
 
-* Molecular functional group classification
+* Assigning a compound to one of several mutually exclusive classes. Use separate binary outputs if several functional groups may coexist.
 * Protein family prediction
 * Multi-class toxicity prediction
 
@@ -644,22 +645,22 @@ indices and raw logits, without an explicit softmax in the model.
 
 ```python
 def categorical_crossentropy(y_true, y_pred):
-    # y_true, y_pred: shape (n_samples, C), with one-hot targets
+      # y_true, y_pred: (n_samples, C), with one-hot targets and softmax(logits, axis=1)
     epsilon = 1e-15
-    y_pred = np.clip(y_pred, epsilon, 1 - epsilon)
+    y_pred = np.clip(np.asarray(y_pred, dtype=float), epsilon, 1 - epsilon)
 
     return -np.sum(y_true * np.log(y_pred)) / y_true.shape[0]
 ```
 
 #### Backpropagation
 
-Backpropagation is the algorithm used to train neural networks by computing the gradients of the
-loss function with respect to all model parameters.
+Backpropagation applies reverse-mode automatic differentiation to compute gradients of the
+loss with respect to model parameters. The optimizer then uses those gradients to update the parameters.
 
 The algorithm relies on the **chain rule of calculus** to efficiently propagate errors backward
 through the network.
 
-#### Main Steps of Backpropagation
+#### Main Steps of a Training Iteration
 
 ##### 1. Forward Pass
 
@@ -682,7 +683,7 @@ through the network.
 
 #### Mathematical Formulation
 
-For layer $l$:
+For layer $l$, let each column of $d\mathbf{A}$ and $d\mathbf{Z}$ represent the derivative of one sample’s loss. Average over the batch only when computing the parameter gradients.
 
 $$
 \mathbf{Z}^{[l]}
@@ -716,7 +717,7 @@ d\mathbf{A}^{[l]}
 f'\left(\mathbf{Z}^{[l]}\right)
 $$
 
-where $\odot$ denotes element-wise multiplication.
+Here $\odot$ denotes element-wise multiplication. This formula applies to element-wise activations. Softmax couples classes and requires a different derivative.
 
 ##### Weight gradient
 
@@ -756,9 +757,9 @@ where:
 #### Example: Backpropagation for a Three-Layer Network
 
 The following implementation computes gradients for a neural network with two hidden ReLU layers
-and a linear output layer.
+and a linear output layer. Run the forward pass and ReLU definitions first. Section 1.5 combines these functions into one training epoch.
 
-??? note "Example"
+??? note "Advanced: implementing backpropagation in NumPy"
 
     ```python
     def backward_propagation(X, Y, cache, parameters):
@@ -866,13 +867,13 @@ the parameters.
 
 ##### Advantages
 
-* Produces stable and accurate gradient estimates
-* Converges smoothly for convex optimization problems
+* Uses the full training-loss gradient for each update
+* Can converge smoothly for a smooth convex loss with a suitable step size
 
 ##### Disadvantages
 
 * Computationally expensive for large datasets
-* Requires loading the full dataset into memory
+* A single full-batch pass can require substantial memory. Accumulating gradients over smaller batches is an alternative.
 * Updates occur infrequently
 
 ```python
@@ -889,7 +890,7 @@ def gradient_descent(parameters, gradients, learning_rate):
 
 #### Stochastic Gradient Descent (SGD)
 
-Stochastic Gradient Descent updates parameters using a **single training example** at a time.
+In its single-sample form, stochastic gradient descent uses **one training example** per update. Libraries also use the name SGD for mini-batch updates.
 
 For sample $i$:
 
@@ -921,21 +922,21 @@ Mini-batch gradient descent is the most widely used training strategy in deep le
 of using the full dataset or a single sample, the optimizer updates parameters using small
 batches of training examples.
 
-Typical batch sizes range from (32) to (256).
+Batch sizes of 32 to 256 are common starting points. Use smaller batches for small datasets or large structures.
 
 ##### Benefits
 
 * More computationally efficient on GPUs
 * More stable than pure SGD
-* Faster than full batch gradient descent
+* Updates parameters more frequently than full-batch gradient descent
 * Provides a good balance between convergence quality and computational cost
 
-An important practical detail is that the training data should be **shuffled at the start of
-every epoch**. Without shuffling, the same examples are grouped into the same batches in the
+For independent training examples, **shuffle at the start of
+each epoch**. Keep the order within each time series or SMILES string intact. Without shuffling, the same examples appear in the
 same order at each pass, which correlates successive updates. This matters particularly for
 chemical datasets, which are frequently stored sorted by scaffold, assay, or molecular weight.
 
-??? note "Example"
+??? note "Advanced: one epoch using the NumPy forward, backward and gradient descent functions above"
 
     ```python
     def mini_batch_gradient_descent(
@@ -1037,7 +1038,7 @@ implementations.
 * Reduced oscillations
 * Improved optimization in narrow valleys of the loss surface
 
-??? note "Example"
+??? note "Advanced: implementing momentum in NumPy"
 
     ```python
     def momentum_optimizer(
@@ -1050,7 +1051,7 @@ implementations.
         """
         Parameter update with momentum.
         The velocity dictionary should be initialized with zero arrays
-        matching the shape of each parameter.
+        matching each parameter, e.g. velocity = {"v"+k: np.zeros_like(w) for k, w in parameters.items()}.
         """
 
         for key in parameters.keys():
@@ -1072,8 +1073,8 @@ implementations.
 #### RMSprop (Root Mean Square Propagation)
 
 RMSprop adapts the learning rate individually for each parameter based on the recent magnitude
-of gradients. Parameters with consistently large gradients receive smaller effective steps, and
-parameters with small gradients receive larger ones.
+of gradients. It scales each current gradient by the reciprocal of a running root mean square
+plus a small constant in the denominator. The actual step also depends on the current gradient.
 
 The moving average of squared gradients is computed as:
 
@@ -1105,10 +1106,10 @@ $$
 where:
 
 * $\epsilon$ is a small constant for numerical stability, typically $10^{-8}$,
-* $\beta$ is typically $0.9$.
+* $\beta$ is set to $0.9$ here. The corresponding PyTorch argument is `alpha`, which defaults to $0.99$.
 
 All operations are element-wise. Note that some references place $\epsilon$ inside the square
-root, as $\sqrt{\mathbf{s} + \epsilon}$; the two are practically equivalent, but the form above
+root, as $\sqrt{\mathbf{s} + \epsilon}$. The forms can differ markedly for small gradients. Adding it after the square root
 matches the implementation below and PyTorch's default.
 
 ##### Benefits
@@ -1117,7 +1118,7 @@ matches the implementation below and PyTorch's default.
 * Works well for non-stationary objectives
 * Particularly useful for recurrent neural networks
 
-??? note "Example"
+??? note "Advanced: implementing RMSprop in NumPy"
 
     ```python
     def rmsprop_optimizer(
@@ -1131,7 +1132,7 @@ matches the implementation below and PyTorch's default.
         """
         RMSprop optimization.
         rms_cache holds the moving average of squared gradients and
-        should be initialized with zero arrays.
+        should be initialized as {"s"+k: np.zeros_like(w) for k, w in parameters.items()}.
         """
 
         for key in parameters.keys():
@@ -1159,7 +1160,7 @@ Adam combines the ideas of momentum and RMSprop. It maintains:
 * A moving average of gradients (first moment)
 * A moving average of squared gradients (second moment)
 
-### First Moment Estimate
+##### First Moment Estimate
 
 $$
 \mathbf{m}
@@ -1227,11 +1228,11 @@ $$
 
 ##### Benefits
 
-* Fast and robust convergence
-* Works well with sparse gradients
+* Often makes rapid initial progress
+* Adapts the step size for each parameter
 * Good default optimizer for many deep learning applications
 
-??? note "Example"
+??? note "Advanced: implementing Adam in NumPy"
 
     ```python
     def adam_optimizer(
@@ -1246,7 +1247,8 @@ $$
     ):
         """
         Adam optimization with bias correction.
-        t is the iteration counter, starting at 1.
+        t counts updates from 1. Initialize adam_cache once with
+        {p+k: np.zeros_like(w) for k, w in parameters.items() for p in ("m", "v")}.
         """
 
         for key in parameters.keys():
@@ -1288,10 +1290,10 @@ $$
 
 AdamW modifies Adam by decoupling weight decay from the gradient update.
 
-The distinction is where the decay enters. Adding standard L2 regularization to Adam means
+The distinction is where the decay enters. Adding the penalty $\frac{\lambda}{2}\lVert\mathbf{W}\rVert_F^2$ to the loss means
 adding $\lambda\mathbf{W}$ to the gradient, so the penalty passes through the moment estimates
-and is rescaled by the adaptive denominator $\sqrt{\hat{\mathbf{v}}}$. Parameters that receive
-large gradients are therefore regularized less, which is not the intended behavior. AdamW
+and the adaptive denominator $\sqrt{\hat{\mathbf{v}}}+\epsilon$. The resulting shrinkage depends
+on the history of the gradients for each parameter. AdamW
 instead applies the decay directly to the weights, independently of the adaptive scaling:
 
 $$
@@ -1317,12 +1319,14 @@ where:
 
 ##### Benefits
 
-* Better generalization performance
-* More effective regularization
+* Allows weight decay to be tuned separately from adaptive gradient scaling
+* Can improve generalization when validated for the task
 * Commonly used in transformer architectures and modern deep learning models
 
 ```python
 import torch.optim as optim
+from torch import nn
+model = nn.Linear(5, 1)  # Small regression model for the next three snippets.
 
 optimizer = optim.AdamW(
     model.parameters(),
@@ -1333,10 +1337,10 @@ optimizer = optim.AdamW(
 
 #### Learning rate scheduling
 
-The learning rate is usually the single most important hyperparameter, and holding it fixed
-throughout training is rarely optimal. A large rate is useful early, when the parameters are far
-from a good solution, while a smaller rate is needed later to settle into a minimum rather than
-oscillating around it. Learning rate schedules reduce $\alpha$ over the course of training.
+The learning rate is an important hyperparameter. A fixed rate can work well, but
+changing it during training may help. A larger rate can speed up early progress,
+while a smaller rate later can reduce oscillations near a minimum.
+A learning rate schedule specifies how $\alpha$ changes during training.
 
 Common strategies include:
 
@@ -1349,19 +1353,25 @@ Common strategies include:
   applying a decay schedule; this stabilizes early training, particularly for transformers
 
 ```python
+import torch
 import torch.optim as optim
 
 optimizer = optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
 
-# Cosine annealing over 100 epochs
+# Cosine annealing over 100 epochs on a fixed synthetic batch.
 scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=100)
+inputs = torch.randn(32, 5)
+targets = inputs.sum(dim=1, keepdim=True)
 
-# Alternative: reduce when validation loss plateaus
+# Alternative: after validation, call scheduler.step(val_loss) for ReduceLROnPlateau.
 # scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=10)
 
 for epoch in range(100):
-    train_one_epoch(model, optimizer)
-    scheduler.step()
+    optimizer.zero_grad()
+    loss = (model(inputs) - targets).square().mean()
+    loss.backward()
+    optimizer.step()
+    scheduler.step()  # Cosine schedule, once per epoch after optimizer.step().
 ```
 
 #### Gradient clipping
@@ -1372,13 +1382,15 @@ for recurrent networks and deep architectures in particular:
 
 ```python
 import torch.nn.utils as utils
+optimizer.zero_grad()
+loss = (model(inputs) - targets).square().mean()  # Fresh forward pass on the example batch
 
 loss.backward()
 utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
 optimizer.step()
 ```
 
-#### Optimizer Selection Guide
+#### Optimizer Selection Guide (Starting Points)
 
 | Scenario                      | Recommended Optimizer | Typical Learning Rate  |
 | ----------------------------- | --------------------- | ---------------------- |
@@ -1386,8 +1398,8 @@ optimizer.step()
 | Very large datasets           | SGD with momentum     | $10^{-2}$ with decay   |
 | Recurrent neural networks     | Adam or RMSprop       | $10^{-3}$ to $10^{-4}$ |
 | Fine-tuning pretrained models | AdamW                 | $10^{-5}$ to $10^{-4}$ |
-| Sparse gradients              | Adam                  | $10^{-3}$              |
-| Strong regularization needed  | AdamW or SGD          | Lower learning rates   |
+| Sparse embedding gradients    | SparseAdam for these parameters | $10^{-3}$    |
+| Weight decay                  | AdamW or SGD          | Tune rate and decay together |
 
 An instructive comparison of different optimizers can be found in 
 [mlreview_notebooks](https://github.com/Emergent-Behaviors-in-Biology/mlreview_notebooks/blob/master/NB2_CIV-gradient_descent.ipynb){:target="_blank"}
@@ -1429,7 +1441,7 @@ where:
 
 For a single molecule, each activation is a column vector. With multiple samples stored as
 columns, the same equation applies to a matrix of activations, with biases broadcast across
-samples. This convention is used consistently in the equations below.
+samples. PyTorch’s `nn.Linear` accepts a batch with samples in rows and uses the transpose of the weight matrix in that convention.
 
 For molecular machine learning, feedforward networks are commonly applied to molecular
 fingerprints, physicochemical descriptors, or learned molecular embeddings.
@@ -1526,7 +1538,7 @@ Output (1)
 * Reduces parameter count in deeper layers
 * May improve generalization, depending on the dataset and regularization
 
-This architecture works well when the input space is high-dimensional, such as molecular
+This architecture is one option when the input is high-dimensional, as with molecular
 fingerprints.
 
 ##### Pattern 2: Bottleneck (hourglass) architecture
@@ -1575,14 +1587,14 @@ Output (1)
 
 This design maintains width, although the extra parameters can overfit small molecular datasets.
 
-### Depth vs. Width Trade-Off
+#### Depth vs. Width Trade-Off
 
 The architecture depth and width strongly affect learning behavior.
 
 | Architecture Type      | Advantages                                           | Disadvantages                                         | Best Use Cases                                  |
 | ---------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| Deep and narrow        | Learns hierarchical features with fewer parameters   | Harder to optimize, more prone to vanishing gradients | Large datasets, complex molecular relationships |
-| Shallow and wide       | Easier optimization and faster convergence           | Larger parameter count, weaker hierarchy learning     | Smaller datasets, simpler problems              |
+| Deep and narrow        | Can build hierarchical features                      | Optimization can be difficult                         | Tasks that benefit from composing many operations |
+| Shallow and wide       | Shorter path for gradients                           | Wide layers can require many parameters                | A useful comparison on tabular descriptors       |
 | Balanced architectures | Good compromise between expressiveness and stability | May not fully optimize extreme cases                  | Recommended starting point                      |
 
 One candidate architecture for molecular property prediction is:
@@ -1627,9 +1639,9 @@ $$
 y = \gamma \hat{x} + \beta
 $$
 
-The learnable parameters $\gamma$ and $\beta$ are essential: without them the layer could only
-ever emit zero-mean, unit-variance activations, which would restrict what the network can
-represent. During training, $\mu_B$ and $\sigma_B^2$ are computed from the current mini-batch;
+The learnable parameters $\gamma$ and $\beta$ allow each normalized feature to be rescaled and shifted.
+The small constant $\epsilon$ avoids division by zero for features with no variation in a batch.
+During training, $\mu_B$ and $\sigma_B^2$ are computed from the current mini-batch. By default,
 at inference, running estimates accumulated during training are used instead, so batch
 normalization behaves differently in `train()` and `eval()` modes.
 
@@ -1645,7 +1657,7 @@ Batch normalization often:
 
 The example below trains a feedforward network on Morgan fingerprints. The synthetic data are
 constructed so that no molecule appears in more than one split; see the note following the code
-for why this matters.
+for why this matters. This cell is self-contained and requires NumPy, Matplotlib, PyTorch, scikit-learn and RDKit.
 
 ??? note "Example"
 
@@ -1691,15 +1703,15 @@ for why this matters.
 
         def _initialize_weights(self):
             # He (Kaiming) initialization is matched to ReLU activations.
-            # It is also applied to the final linear layer here for
-            # simplicity; a Xavier/Glorot initialization would be the more
-            # principled choice for a linear output.
+            # Use the linear gain for the output layer, which has no ReLU.
+            # The final layer is the last module in the sequential network.
+            # Initialize biases to zero in both cases.
             for module in self.modules():
                 if isinstance(module, nn.Linear):
                     nn.init.kaiming_normal_(
                         module.weight,
                         mode="fan_in",
-                        nonlinearity="relu"
+                        nonlinearity="linear" if module is self.network[-1] else "relu"
                     )
                     if module.bias is not None:
                         nn.init.zeros_(module.bias)
@@ -1713,6 +1725,8 @@ for why this matters.
 
         def __init__(self, smiles_list, labels, radius=2, n_bits=2048):
             generator = GetMorganGenerator(radius=radius, fpSize=n_bits)
+            if len(smiles_list) != len(labels):
+                raise ValueError("Provide one label per molecule.")
 
             fingerprints = []
             valid_labels = []
@@ -1721,7 +1735,7 @@ for why this matters.
                 mol = Chem.MolFromSmiles(str(smiles))
 
                 if mol is None:
-                    continue
+                    raise ValueError(f"Invalid SMILES: {smiles}")
 
                 fp = generator.GetFingerprint(mol)
 
@@ -1836,13 +1850,15 @@ for why this matters.
             n_bits=config["input_dim"]
         )
 
-        # drop_last=True avoids a final batch of size 1, which would make
-        # nn.BatchNorm1d raise an error in training mode.
+        # BatchNorm1d needs at least two samples per training batch.
+        # Drop a partial batch only when it would contain a single observation.
+        if min(len(train_dataset), config["batch_size"]) < 2:
+            raise ValueError("Use at least two training samples and a batch size of at least two.")
         train_loader = DataLoader(
             train_dataset,
             batch_size=config["batch_size"],
             shuffle=True,
-            drop_last=True
+            drop_last=(len(train_dataset) % config["batch_size"] == 1)
         )
 
         val_loader = DataLoader(
@@ -1902,9 +1918,9 @@ for why this matters.
 
             history["train_loss"].append(train_loss)
             history["val_loss"].append(val_loss)
-            history["val_rmse"].append(val_rmse)
-            history["val_mae"].append(val_mae)
-            history["val_r2"].append(val_r2)
+            history["val_rmse"].append(float(val_rmse))
+            history["val_mae"].append(float(val_mae))
+            history["val_r2"].append(float(val_r2))
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
@@ -1988,6 +2004,7 @@ for why this matters.
         return splits
 
 
+    torch.manual_seed(42)
     splits = generate_synthetic_data(1000)
 
     smiles_train, y_train = splits["train"]
@@ -2028,7 +2045,7 @@ for why this matters.
     plt.plot(history["val_rmse"], label="RMSE")
     plt.plot(history["val_mae"], label="MAE")
     plt.xlabel("Epoch")
-    plt.ylabel("Error")
+    plt.ylabel("Error (Da)")
     plt.legend()
     plt.title("Validation errors")
 
@@ -2045,12 +2062,12 @@ for why this matters.
 
 **A note on this example.** The data are drawn from a small pool of molecules, so the same
 structure appears many times within a split. This is fine for demonstrating the mechanics of a
-training loop, but it is not a realistic benchmark: the model learns from a few dozen
-distinct fingerprints with artificial molecular-weight labels. Repeated molecules are not
+training loop, but it is a poor benchmark. Only 28 distinct training molecules and six each for validation and testing
+are available. A direct calculation of molecular mass from the formula is a useful baseline. Repeated molecules are not
 independent observations. The code keeps the same molecule out of different partitions
 to prevent molecule-identity leakage and overly optimistic validation results.
 When adapting this pipeline to real data, choose a split that matches the intended use:
-random splits assess similar compounds, while scaffold splits test new structural cores.
+random splits probe a similar distribution, while scaffold splits test new structural cores.
 
 ### 2.3 Practical Recommendations and Training Guidelines
 
@@ -2090,10 +2107,10 @@ $$
 
 where:
 
-* $\mu$ is the mean,
-* $\sigma$ is the standard deviation.
+* $\mu$ is the feature mean on the training set,
+* $\sigma$ is the feature standard deviation on the training set.
 
-This transformation produces approximately zero-mean, unit-variance features.
+For nonconstant features, the transformed training columns have zero mean and unit variance. Use the same statistics for validation and test inputs.
 
 ```python
 from sklearn.preprocessing import StandardScaler
@@ -2107,7 +2124,7 @@ X_val_scaled = scaler.transform(X_val)
 X_test_scaled = scaler.transform(X_test)
 ```
 
-**Important note.** Fingerprint vectors such as Morgan fingerprints are binary,
+**Important note.** Bit fingerprints, including binary Morgan fingerprints, have entries
 
 $$
 x_i \in \{0, 1\},
@@ -2118,7 +2135,7 @@ continuous descriptors.
 
 ##### Missing values
 
-Neural networks cannot process undefined numerical values such as:
+Ordinary dense layers need finite numerical inputs. Investigate invalid values such as
 
 ```text
 NaN
@@ -2139,17 +2156,18 @@ imputer = SimpleImputer(strategy="median")
 
 X_train = imputer.fit_transform(X_train)
 X_val = imputer.transform(X_val)
+X_test = imputer.transform(X_test)
 ```
 
-Note that the imputer, like the scaler, is fit on the training data only.
+Fit the imputer on training rows only, then transform both validation and test rows before scaling. Handle infinities separately, since this imputer expects NaNs for missing entries.
 
 ##### Duplicate removal and data leakage
 
-Duplicate molecules appearing across training and validation sets produce overly optimistic
-performance estimates. Data leakage occurs when the model indirectly sees validation information
-during training.
+For prediction on unseen compounds, duplicate molecules across training and validation sets can inflate
+performance estimates. Group replicate measurements of a molecule together when splitting, even when
+their experimental conditions differ.
 
-Always ensure:
+For this task, check that the sets of molecular identities satisfy
 
 $$
 \text{Train set} \cap \text{Validation set} = \emptyset
@@ -2165,8 +2183,8 @@ primarily involves molecules similar to the training set.
 
 Deduplication is the process of identifying and removing duplicate samples from a dataset before
 training. In molecular machine learning, duplicates arise because the same compound is stored in
-multiple databases or written as different SMILES strings. Removing them ensures that model
-performance reflects generalization rather than memorization, and prevents repeated molecules
+multiple databases or written as different SMILES strings. Investigate conflicting measurements and
+distinguish exact duplicate records from independent replicates. Keep replicates together to prevent them
 from inflating evaluation metrics.
 
 ??? note "Example"
@@ -2264,7 +2282,7 @@ Possible solutions:
 
 #### 3. Hyperparameter Tuning
 
-Some hyperparameters affect training much more strongly than others.
+These are starting points for the examples. The priorities depend on the dataset, architecture and computing budget.
 
 | Priority | Hyperparameter      | Typical values             | Effect                     |
 | -------- | ------------------- | -------------------------- | -------------------------- |
@@ -2278,7 +2296,7 @@ Some hyperparameters affect training much more strongly than others.
 
 ##### Learning rate
 
-The learning rate is usually the most important hyperparameter. Parameter updates follow:
+The learning rate controls the step size. For ordinary gradient descent the update is
 
 $$
 \theta
@@ -2300,19 +2318,19 @@ where $\alpha$ is the learning rate.
 
 Regularization helps improve generalization and reduce overfitting.
 
-##### Weight decay (L2 regularization)
+##### Coupled L2 regularization and decoupled weight decay
 
-Weight decay penalizes large parameter values:
+With coupled L2 regularization, we add a quadratic penalty to the data loss.
 
 $$
 L_{\text{total}}
 =
 L_{\text{data}}
 +
-\lambda \lVert \mathbf{W} \rVert_2^2
+\frac{\lambda}{2} \lVert \mathbf{W} \rVert_F^2
 $$
 
-where $\lambda$ controls regularization strength.
+Here $\mathbf{W}$ denotes the penalized weights, $\lVert\cdot\rVert_F$ is the Frobenius norm and $\lambda$ controls regularization strength.
 
 ```python
 optimizer = optim.Adam(
@@ -2322,8 +2340,8 @@ optimizer = optim.Adam(
 )
 ```
 
-Note that the `weight_decay` argument of `optim.Adam` implements *coupled* L2 regularization:
-the penalty is added to the gradient and is therefore rescaled by Adam's adaptive denominator.
+By default, `optim.Adam` applies coupled L2 regularization to every parameter supplied in the group, including biases.
+The gradient contribution $\lambda\mathbf{W}$ enters both moment estimates, as in Section 1.5.
 Use `optim.AdamW` for the decoupled form discussed in Section 1.5, which is generally preferred.
 
 ##### Dropout
@@ -2345,10 +2363,10 @@ nn.Dropout(p=0.3)
 Batch normalization stabilizes intermediate activations:
 
 ```python
-nn.BatchNorm1d(hidden_dim)
+nn.BatchNorm1d(128)  # A hidden layer with 128 features
 ```
 
-Benefits include:
+Potential benefits include
 
 * faster convergence,
 * improved gradient flow,
@@ -2387,12 +2405,12 @@ Possible causes:
 * invalid numerical inputs,
 * division by zero.
 
-A common solution is gradient clipping:
+Locate the first non-finite value. If gradients are large but still finite, clip them after `loss.backward()` and before `optimizer.step()`.
 
 ```python
 torch.nn.utils.clip_grad_norm_(
     model.parameters(),
-    max_norm=1.0
+    max_norm=1.0, error_if_nonfinite=True
 )
 ```
 
@@ -2402,7 +2420,7 @@ $$
 ||g|| \leq c
 $$
 
-where $c$ is the clipping threshold.
+where $c$ is the clipping threshold. Clipping cannot repair gradients that already contain NaNs.
 
 ##### Problem: loss does not decrease
 
@@ -2475,7 +2493,7 @@ Useful plots include:
 
 #### 7. Saving and reloading models
 
-Saving checkpoints allows training to resume later and preserves the best model.
+To save the best checkpoint, insert this block in the validation-improvement branch of Section 2.2, after updating `best_val_loss`. This keeps the weights and optimizer state from the same epoch.
 
 ```python
 torch.save({
@@ -2483,17 +2501,18 @@ torch.save({
     "model_state_dict": model.state_dict(),
     "optimizer_state_dict": optimizer.state_dict(),
     "loss": best_val_loss,
+    "scheduler_state_dict": scheduler.state_dict(),
     "history": history
 }, "best_model.pth")
 ```
 
-Reloading:
+To reload, first recreate the same model, optimizer and scheduler on the intended device.
 
 ```python
 # Load a trusted checkpoint while restricting deserialization to
 # tensors and ordinary Python containers. A history dict of lists
 # and numbers does not require unrestricted pickle loading.
-checkpoint = torch.load("best_model.pth", weights_only=True)
+checkpoint = torch.load("best_model.pth", map_location=device, weights_only=True)
 
 model.load_state_dict(
     checkpoint["model_state_dict"]
@@ -2502,17 +2521,20 @@ model.load_state_dict(
 optimizer.load_state_dict(
     checkpoint["optimizer_state_dict"]
 )
+scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
 ```
 
-If only the weights are needed, saving `model.state_dict()` alone allows the safer default:
+For inference, you can save just the model state. Recreate the same architecture before loading the weights.
 
 ```python
 torch.save(model.state_dict(), "weights.pth")
-state = torch.load("weights.pth")  # weights_only=True is fine here
+state = torch.load("weights.pth", map_location=device, weights_only=True)
+model.load_state_dict(state)
+model.eval()
 ```
 
-The model and optimizer states are restored from the dictionary. The saved training
-history and epoch are available in the checkpoint but must be read explicitly if needed.
+For a training restart, also restore the scheduler, epoch, best loss and training history. Keep the model configuration and fingerprint settings.
+Exact reproducibility may require the random number generator and data-loader states as well.
 
 #### 8. Recommendations for molecular data
 
@@ -2540,7 +2562,7 @@ Some molecular properties scale with molecule size. In certain tasks, normalizat
 * heavy atom count,
 * or molecular volume
 
-may improve learning stability.
+may improve learning stability for an extensive target. Check the physical scaling and convert predictions back to the original units for evaluation.
 
 ##### Invalid SMILES strings
 
@@ -2578,7 +2600,7 @@ def enumerate_smiles(smiles, n_variants=5):
     mol = Chem.MolFromSmiles(smiles)
 
     if mol is None:
-        return [smiles]
+        raise ValueError(f"Invalid SMILES: {smiles}")
 
     variants = set()
 
@@ -2591,7 +2613,7 @@ def enumerate_smiles(smiles, n_variants=5):
 
         variants.add(randomized)
 
-    return list(variants)
+    return sorted(variants)
 ```
 
 This strategy is especially useful for sequence-based models trained directly on SMILES strings.
@@ -2658,7 +2680,7 @@ are introduced here for context rather than developed as separate practical modu
     ```
 
 This simple example illustrates parameter sharing but does not include a training loop or
-missing-label handling. Those steps are important when working with real ADMET datasets.
+missing-label handling. Both matter for absorption, distribution, metabolism, excretion and toxicity (ADMET) datasets.
 
 ## 4. Convolutional Neural Networks
 
@@ -2671,7 +2693,7 @@ chromatograms, and process-sensor signals or two-dimensional microscopy images.
 ![Convolutional network for SMILES and signal motifs](images/cnn_architecture.png)
 
 The defining idea is **weight sharing**: the same small set of learnable parameters is applied at
-every position of the input. Ignoring boundary effects, this gives translation equivariance and
+every position of the input. With unit stride and ignoring boundary effects, this gives translation equivariance and
 reduces the parameter count relative to a fully connected layer, allowing CNNs to detect repeated
 structural motifs wherever they occur.
 
@@ -2728,13 +2750,13 @@ $$
 Closely related is the **cross-correlation**, which omits the reflection of the kernel:
 
 $$
-(f \star g)[n]
+(x \star w)[n]
 =
-\sum_{m}
-f[m]\, g[n + m],
+\sum_{k}
+w[k]\,x[n+k],
 $$
 
-giving, for a finite kernel,
+giving, for a finite real-valued kernel and unit stride,
 
 $$
 y[n]
@@ -2753,10 +2775,10 @@ Note the sign of the index: convolution uses $n - k$, cross-correlation uses $n 
 
 **Deep learning frameworks implement cross-correlation but call it convolution.** PyTorch's
 `nn.Conv1d` and `nn.Conv2d`, and the equivalent operations in other libraries, compute the
-expressions above with the plus sign. The distinction is mathematically real but practically
-irrelevant here: since the kernel entries are *learned*, a network trained with cross-correlation
-simply learns the spatially reversed version of the kernel that true convolution would have
-learned. The two formulations are equivalent in expressive power. The distinction does matter
+expressions above for a single input channel, with the bias added when enabled. The two operations
+have equivalent expressive power for learned kernels. Reversing the kernel and matching the indexing
+and padding converts one convention to the other. Independently trained networks need not learn
+the same filters. The distinction matters
 when a kernel is fixed in advance from a physical model, or when convolution results are compared
 against those from signal-processing software.
 
@@ -2803,15 +2825,15 @@ With the common choice $S = 1$, $D = 1$, and no padding, this reduces to
 $L_{\text{out}} = L_{\text{in}} - K + 1$: each convolution shortens the sequence by $K - 1$.
 
 Stacking layers enlarges the **receptive field**, the extent of the original input that
-influences a single output unit. For $L$ stacked layers with kernel size $K$ and unit stride, the
+can influence one output unit. For $L$ stacked layers of kernel size $K$ with unit stride and unit dilation, the
 receptive field grows linearly,
 
 $$
 R = 1 + L\,(K - 1),
 $$
 
-which is why deeper stacks of small kernels can capture larger molecular substructures than a
-single layer of the same total width, while using fewer parameters.
+so two layers with $K=3$ cover five input positions. The parameter count also depends on the number of
+channels. A stack of small 1D kernels can use more parameters than one wider kernel.
 
 ### 4.2 1D CNNs for SMILES strings
 
@@ -2859,7 +2881,7 @@ These correspondences are heuristic rather than exact, since a SMILES string is 
 of a molecular graph: atoms adjacent in the graph may be far apart in the string, particularly
 across branches and ring closures.
 
-For a kernel of size $K$, each output element is
+For a single input channel and a kernel of size $K$, each output element is
 
 $$
 h_i = f\left(\sum_{j=0}^{K-1} w_j \, x_{i+j} + b\right),
@@ -2869,7 +2891,7 @@ where $f$ is typically a ReLU activation.
 
 #### Complete implementation
 
-??? note "Example"
+??? note "Example: run this cell, the tokenizer and the dataset definition before the training loop"
 
     ```python
     import torch
@@ -2984,8 +3006,8 @@ where $f$ is typically a ReLU activation.
 This implementation masks convolution windows containing padding so that the
 network cannot mistake padding artifacts for molecular patterns. A filter wider
 than a particular molecule receives an all-zero pooled representation for that
-molecule. Because the model uses batch normalization, avoid single-sample
-training batches; choose an appropriate batch size or use `drop_last=True`.
+molecule. If all filters are wider than a sequence, it loses all token information. Include a width-1 filter for very short inputs. Avoid single-sample
+training batches with batch normalization. Choose the batch size so that the last batch has at least two samples.
 
 #### SMILES tokenization
 
@@ -3006,7 +3028,7 @@ Correct tokenization matters because some tokens consist of multiple characters:
 * `Cl`
 * `Br`
 * `@@`
-* bracket expressions such as `[NH4+]` (which require more complete parsing)
+* bracket expressions such as `[NH4+]` (the teaching tokenizer below splits these into smaller tokens)
 
 Matching two-character tokens before single characters is therefore essential: otherwise `Cl`
 could be misread as carbon followed by an unknown token, and `@@` as two chirality marks.
@@ -3096,22 +3118,22 @@ could be misread as carbon followed by an unknown token, and `@@` as two chirali
                 for token in tokens
             ]
 
-            # Pad or truncate
+            # Raise an error for empty or overlong inputs to avoid silently discarding tokens.
+            if not 0 < len(indices) <= max_length:
+                raise ValueError(f"Expected 1 to {max_length} tokens, got {len(indices)} for {smiles!r}")
             if len(indices) < max_length:
                 indices += [self.pad_idx] * (max_length - len(indices))
-            else:
-                indices = indices[:max_length]
 
             return indices
     ```
 
-This tokenizer is deliberately simple and has known limitations. It does not cover two-letter
-elements such as `Si` or `Se`, aromatic multi-character tokens such as `se` and `as`, isotope
-labels, or ring-closure indices above 9 (written as `%10`, `%11`, and so on). The `<START>` and
+This teaching tokenizer recognizes `Cl`, `Br` and `@@`. It maps unsupported characters to `<UNK>` and does not treat
+bracketed elements such as `[Si]` and `[Se]`, aromatic `[se]` and `[as]`, isotope
+labels or multi-digit ring indices (`%10`, `%11` and so on) as single tokens. The `<START>` and
 `<END>` tokens are defined but unused; they can be useful for generative models that produce
 SMILES autoregressively, where the model must learn when a string terminates. For production
 work, use a validated tokenizer that handles bracket atoms and multi-character ring labels.
-Avoid silently truncating molecules whose SMILES exceed `max_length`, as this loses information.
+Check for unknown tokens. If encoding fails because a string is too long, increase `max_length` consistently across splits.
 
 #### Dataset implementation
 
@@ -3131,6 +3153,8 @@ Avoid silently truncating molecules whose SMILES exceed `max_length`, as this lo
             self.inputs = []
             self.labels = []
 
+            if len(smiles_list) != len(labels):
+                raise ValueError("Provide one label per SMILES.")
             for smiles, label in zip(smiles_list, labels):
 
                 encoded = tokenizer.encode(
@@ -3165,7 +3189,7 @@ Avoid silently truncating molecules whose SMILES exceed `max_length`, as this lo
 
     print("Vocabulary size:", len(tokenizer.vocab))
 
-    # Example molecular data
+    # Four examples with invented regression targets for demonstration only.
     smiles_train = [
         "CCO",
         "CC(=O)O",
@@ -3340,9 +3364,10 @@ Do not assume a molecular image CNN captures stereochemistry consistently or com
 
 ImageNet pretraining is an optional comparison, not a guaranteed improvement for molecular
 diagrams. Loading pretrained weights may download data, and the same normalization used
-for ImageNet training is needed.
+for the selected weights is needed. Install a version of `torchvision` compatible with your PyTorch build.
 
 ```python
+import torch.nn as nn
 import torchvision.models as models
 class MolecularResNet(nn.Module):
 
@@ -3367,8 +3392,8 @@ A pretrained backbone expects its inputs to be preprocessed the same way as its 
 images must be normalized with the ImageNet channel statistics. Omitting this step is a common
 cause of disappointing transfer-learning results. It is also worth being realistic about the
 domain gap: ImageNet features are learned from natural photographs, whereas molecular diagrams
-are sparse line drawings on a white background, so the benefit of pretraining is smaller here
-than in typical computer-vision transfer settings.
+are sparse line drawings on a white background. Compare pretraining with training from scratch on
+the same data split before drawing conclusions.
 
 #### Converting SMILES to images
 
@@ -3400,7 +3425,7 @@ def smiles_to_image(smiles, size=(224, 224), normalize=True):
     # Convert HWC -> CHW
     img = img.transpose(2, 0, 1)
 
-    return img
+    return img  # For one PyTorch input, use torch.from_numpy(img).unsqueeze(0).
 ```
 
 ### 4.4 Choosing the right molecular representation
@@ -3415,8 +3440,8 @@ Different CNN approaches are useful for different molecular learning problems.
 
 The sensitivity of 1D CNNs to SMILES ordering can be mitigated with SMILES enumeration: training
 on several randomized strings per molecule encourages the model to learn representations that do
-not depend on the particular linearization. This augmentation helps only for sequence models, and
-has no effect on fingerprint-based approaches.
+not depend on the particular linearization. Apply augmentation only after splitting. Equivalent SMILES
+generally give identical structure-based fingerprints.
 
 #### Practical guidelines
 
@@ -3437,9 +3462,9 @@ has no effect on fingerprint-based approaches.
 ##### Use graph neural networks when:
 
 * bond connectivity is critical,
-* 3D geometry matters,
+* 3D geometry matters and the graph includes geometric features,
 * atom-level interactions are important,
-* interpretability at the graph level is required.
+* the prediction requires atom-level or bond-level outputs.
 
 #### Hybrid molecular models (optional)
 
@@ -3451,9 +3476,9 @@ training cost and possible overfitting.
 
 #### Exercise: CNN architecture and data representation
 
-Using the 1D CNN example, compare kernels of sizes `(3,)`, `(3, 5)`, and `(3, 5, 7)` on
-one fixed training/validation split. Record the number of parameters and validation error.
-Repeat with randomized training SMILES, keeping validation molecules unchanged. Explain why
+Using `splits["train"]` and `splits["val"]` from Section 2.2, compare kernel sizes `(3,)`, `(3, 5)`, and `(3, 5, 7)`.
+Keep the optimizer, number of updates and data split fixed. Record trainable parameters and validation RMSE in Da.
+Repeat with one randomized SMILES per training sample per epoch, keeping validation molecules unchanged. Explain why
 a repeated SMILES for the same molecule must never appear in a different split.
 
 ## 5. Recurrent Neural Networks
@@ -3464,7 +3489,7 @@ they process one token at a time while maintaining a hidden state that carries i
 previous positions in the sequence.
 
 For molecular machine learning, RNNs are useful when molecules are represented as **SMILES
-strings**. A 1D CNN also respects token order, but only within the span of its kernel; the
+strings**. A 1D CNN also respects token order within its receptive field. The
 distinguishing strength of an RNN is that its hidden state can, in principle, carry information
 across the entire sequence, letting it model dependencies between tokens that are far apart, for
 example, a ring-opening digit and its matching ring-closure digit. RNNs also handle
@@ -3486,8 +3511,8 @@ where:
 * $\mathbf{h}_t$ is the hidden state at position $t$,
 * $\mathbf{h}_{t-1}$ is the previous hidden state.
 
-In this simplest form the network is difficult to train on long sequences, because repeatedly
-multiplying by $\mathbf{W}_h$ during backpropagation causes gradients to shrink toward zero or
+This simple network can be difficult to train on long sequences. Repeatedly
+multiplying by recurrent weights and activation derivatives during backpropagation can cause gradients to shrink toward zero or
 grow without bound — the vanishing and exploding gradient problems. Gated architectures such as
 the LSTM were introduced to address this.
 
@@ -3615,7 +3640,7 @@ Molecular property prediction
 This implementation uses `pack_padded_sequence` so the LSTM processes only the real SMILES
 tokens. Its final hidden states therefore correspond to the ends of the unpadded sequences,
 including the backward direction of a bidirectional LSTM. The tokenizer must use the same
-padding index as the model (zero by default), and empty sequences must be excluded.
+padding index as the model (zero by default). Pad on the right and exclude empty sequences.
 
 Example:
 
@@ -3682,7 +3707,7 @@ concatenation of the current input and the previous hidden state.
 
 This implementation is for understanding only. In practice, use `nn.LSTM`.
 
-??? note "Example"
+??? note "Advanced: implementing one LSTM cell from its gates"
 
     ```python
     class LSTMCellFromScratch(nn.Module):
@@ -3730,14 +3755,14 @@ This implementation is for understanding only. In practice, use `nn.LSTM`.
             return h_t, c_t
     ```
 
-The four gates are written as separate linear layers here to make the correspondence with the
-equations explicit. Efficient implementations, including PyTorch's, concatenate them into a
-single weight matrix and compute all four pre-activations in one matrix multiplication, then split
-the result.
+The three gates and the candidate cell update are written as separate linear layers to show the
+correspondence with the equations. Efficient implementations such as PyTorch’s stack the four
+sets of input weights and the four sets of recurrent weights so that the pre-activations can be
+computed together and then split.
 
 #### LSTM with attention
 
-A standard LSTM summarizes the sequence with a single hidden state. For SMILES strings, useful
+The preceding model uses only the final hidden state from each direction. For SMILES strings, useful
 information may appear anywhere in the sequence, and compressing everything into one vector can
 lose it. An attention mechanism instead forms a weighted combination of all positions, learning
 which positions contribute most to the network's learned sequence summary. These weights
@@ -3934,7 +3959,7 @@ of sequential computation.
 | 1D CNN           | Fast, parallelizable, good for local motifs | Weaker long-range sequence modeling | Large-scale screening, toxicity alerts      |
 | LSTM             | Captures sequential dependencies            | Slower than CNNs                    | Longer SMILES, sequence-sensitive patterns  |
 | GRU              | Often fewer parameters than LSTM           | Still processes steps sequentially  | Efficient recurrent modeling                |
-| LSTM + attention | Highlights important tokens                 | More parameters and slower training | Interpretability, complex sequence patterns |
+| LSTM + attention | Learns weights over sequence positions       | Additional pooling operations       | Sequence signals distributed across tokens     |
 
 #### Model comparison example
 
@@ -4038,7 +4063,9 @@ differences rather than incidental configuration choices.
         smiles_val,
         y_val,
         epochs=20,
-        batch_size=64
+        batch_size=64,
+        max_length=None,
+        seed=42
     ):
         """
         Compare CNN, LSTM, GRU, and LSTM with attention
@@ -4049,21 +4076,27 @@ differences rather than incidental configuration choices.
             "cuda" if torch.cuda.is_available() else "cpu"
         )
 
+        torch.manual_seed(seed)
         tokenizer = SMILESTokenizer()
+        if min(len(smiles_train), batch_size) < 2 or len(smiles_val) < 2:
+            raise ValueError("Use at least two samples per split and a batch size of at least two.")
+        if max_length is None:
+            max_length = max(7, max(len(tokenizer.tokenize(s)) for s in list(smiles_train) + list(smiles_val)))
 
         train_dataset = SMILESDataset(
-            smiles_train, y_train, tokenizer, max_length=100
+            smiles_train, y_train, tokenizer, max_length=max_length
         )
 
         val_dataset = SMILESDataset(
-            smiles_val, y_val, tokenizer, max_length=100
+            smiles_val, y_val, tokenizer, max_length=max_length
         )
 
         train_loader = DataLoader(
             train_dataset,
             batch_size=batch_size,
             shuffle=True,
-            drop_last=True
+            drop_last=(len(train_dataset) % batch_size == 1),
+            generator=torch.Generator().manual_seed(seed)
         )
 
         val_loader = DataLoader(
@@ -4081,19 +4114,20 @@ differences rather than incidental configuration choices.
         models = {
             "1D CNN": SMILES_CNN(
                 vocab_size=vocab_size,
-                embedding_dim=embedding_dim
+                embedding_dim=embedding_dim,
+                filter_sizes=(1, 3, 5, 7)  # Keep a valid window even for short SMILES.
             ),
             "LSTM": SMILES_LSTM(
                 vocab_size=vocab_size,
                 embedding_dim=embedding_dim,
                 hidden_dim=hidden_dim,
-                bidirectional=True
+                num_layers=1, bidirectional=True
             ),
             "GRU": SMILES_GRU(
                 vocab_size=vocab_size,
                 embedding_dim=embedding_dim,
                 hidden_dim=hidden_dim,
-                bidirectional=True
+                num_layers=1, bidirectional=True
             ),
             "LSTM + Attention": SMILES_LSTM_Attention(
                 vocab_size=vocab_size,
@@ -4118,7 +4152,10 @@ differences rather than incidental configuration choices.
                 weight_decay=1e-5
             )
 
-            start_time = time.time()
+            train_loader.generator.manual_seed(seed)  # Same batch order for each model.
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            start_time = time.perf_counter()
 
             for epoch in range(epochs):
                 train_loss = train_one_epoch(
@@ -4129,7 +4166,9 @@ differences rather than incidental configuration choices.
                     device
                 )
 
-            elapsed_time = time.time() - start_time
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            elapsed_time = time.perf_counter() - start_time
 
             val_metrics = evaluate_sequence_model(
                 model,
@@ -4174,6 +4213,8 @@ differences rather than incidental configuration choices.
             )
 
         return results
+    # After running Section 2.2, uncomment the next line to compare the models.
+    # results = compare_cnn_lstm_gru(*splits["train"], *splits["val"], epochs=5)
     ```
 
 #### Typical behavior
@@ -4184,10 +4225,10 @@ than a measured or universally valid ranking.
 
 | Model            | Speed   | Parameter count | Strength                                         |
 | ---------------- | ------- | --------------- | ------------------------------------------------ |
-| 1D CNN           | Fastest | Moderate        | Local SMILES motifs                              |
+| 1D CNN           | Often fast | Filter-dependent | Local SMILES motifs                             |
 | GRU              | Medium  | Lower than LSTM | Efficient sequence modeling                      |
 | LSTM             | Slower  | Higher          | Long-range sequence patterns                     |
-| LSTM + attention | Often slower | Usually higher | Flexible sequence weighting |
+| LSTM + attention | Varies  | Slightly above a matched LSTM | Flexible sequence weighting          |
 
 #### Recommendations
 
@@ -4244,7 +4285,7 @@ Rather than outputting the variance directly, neural networks usually predict th
 **log-variance**, $\log\boldsymbol{\sigma}^2$, which can take any real value.
 A latent vector is then sampled from the predicted distribution.
 
-The decoder receives $\mathbf{z}$ and predicts a reconstruction of the original input:
+The decoder receives $\mathbf{z}$ and specifies a conditional distribution over possible reconstructions,
 
 $$
 p_{\theta}(\mathbf{x}\mid\mathbf{z}).
@@ -4298,7 +4339,7 @@ while the Kullback–Leibler (KL) term encourages the encoded distribution to re
 usually $p(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I})$.
 
 For a diagonal Gaussian posterior with mean components $\mu_j$ and log-variance
-components $\ell_j=\log\sigma_j^2$, the KL divergence has a closed form:
+components $\ell_j=\log\sigma_j^2$, the KL divergence to the standard normal prior has a closed form.
 
 $$
 D_{\mathrm{KL}}
@@ -4320,7 +4361,7 @@ $$
 \beta D_{\mathrm{KL}}.
 $$
 
-When $\beta=1$ and the reconstruction term is the appropriate negative log-likelihood,
+When $\beta=1$ and the reconstruction term is the expected negative log-likelihood under the encoder,
 this is the standard negative-ELBO form. Other values change the balance between fidelity
 and regularization, and should not be presented as the same exact likelihood objective.
 
@@ -4424,7 +4465,8 @@ and latent sampling**, not to produce new chemically valid molecules.
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
-    model = FingerprintVAE().to(device)
+    latent_dim, beta, n_generate = 16, 1.0, 4
+    model = FingerprintVAE(latent_dim=latent_dim).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
 
     # 3. Train the VAE.
@@ -4436,7 +4478,7 @@ and latent sampling**, not to produce new chemically valid molecules.
             batch = batch.to(device)
             optimizer.zero_grad()
             logits, mu, logvar = model(batch)
-            loss, recon, kl = vae_loss(logits, batch, mu, logvar)
+            loss, recon, kl = vae_loss(logits, batch, mu, logvar, beta=beta)
             loss.backward()
             optimizer.step()
             total += loss.item() * batch.size(0)
@@ -4447,13 +4489,13 @@ and latent sampling**, not to produce new chemically valid molecules.
                 f"loss = {total / len(X_train):.3f}"
             )
 
-    # 4. Evaluate reconstruction on unseen fingerprints.
+    # 4. Evaluate deterministic reconstruction on held-out molecules. Distinct molecules can share a fingerprint.
     model.eval()
     with torch.no_grad():
         batch = val_tensor.to(device)
         mu, logvar = model.encode(batch)
         logits = model.decoder(mu)  # Deterministic reconstruction
-        _, recon, kl = vae_loss(logits, batch, mu, logvar)
+        _, recon, kl = vae_loss(logits, batch, mu, logvar, beta=beta)
         probabilities = torch.sigmoid(logits)
         reconstructed = (probabilities >= 0.5).float()
         active = batch == 1
@@ -4462,13 +4504,13 @@ and latent sampling**, not to produce new chemically valid molecules.
             if active.any() else float("nan")
         )
 
-    print(f"Validation reconstruction BCE: {recon.item():.3f}")
+    print(f"Validation reconstruction BCE at the posterior mean: {recon.item():.3f}")
     print(f"Validation KL: {kl.item():.3f}")
     print(f"Recall of active fingerprint bits: {active_bit_recall:.3f}")
 
     # 5. Sample new bit vectors from the Gaussian prior.
     with torch.no_grad():
-        z = torch.randn(4, 16, device=device)
+        z = torch.randn(n_generate, latent_dim, device=device)
         sampled_logits = model.decoder(z)
         sampled_probs = torch.sigmoid(sampled_logits)
         sampled_bits = torch.bernoulli(sampled_probs)
@@ -4485,17 +4527,17 @@ suitable validity checks.
 
 ### 6.5 Exercises and Discussion
 
-**Exercise 1: Reconstruction and regularization.** Change the latent dimension from 16 to 2
-and compare the validation reconstruction loss. Next, try $\beta=0.1$ and $\beta=2$.
-Explain the effect on the reconstruction and KL terms, using the same data split.
+**Exercise 1: Reconstruction and regularization.** Change `latent_dim` from 16 to 2 with `beta=1.0`.
+Then hold the dimension fixed and try `beta=0.1` and `beta=2.0`. Rerun the whole cell for each setting to reset the model, optimizer and seed.
+Compare validation reconstruction BCE, active-bit recall and KL on the same split. Explain why a model predicting only zero bits may have high bitwise accuracy.
 
-**Exercise 2: Sampling.** Generate 100 fingerprints from the trained VAE. Compare the
-average fraction of active bits with the corresponding value in the real dataset. Explain
+**Exercise 2: Sampling.** Set `n_generate=100` and rerun the sampling block. Compare the
+mean fraction of active bits (`sampled_bits.mean().item()`) with `X_val.mean()`. Explain
 why matching bit frequencies alone is insufficient to establish chemical validity.
 
 **Exercise 3: Model selection.** Compare an ordinary deterministic autoencoder and a VAE
-with equal input and hidden dimensions. Discuss the differences between reconstruction,
-latent sampling, and use as a feature extractor for supervised prediction.
+with equal input, hidden and latent dimensions. For the deterministic model, decode the encoder mean and train with reconstruction loss alone.
+Compare validation reconstruction and discuss whether sampling from a standard normal distribution is justified for each model.
 
 ## 7. Other Architectures and Learning Strategies (Brief Overview)
 
@@ -4523,21 +4565,21 @@ signals from the input itself, such as masked-token prediction or molecular reco
 Pretraining helps when its learned features transfer to the new chemical problem; the gain
 must be verified experimentally rather than assumed.
 
-### Energy-Based Models and Restricted Boltzmann Machines
+??? info "Advanced: energy-based models and restricted Boltzmann machines"
 
-**Energy-based models** assign an energy $E_{\theta}(\mathbf{x})$ to a configuration and
-use it to describe relative probability, often through
+    **Energy-based models** assign an energy $E_{\theta}(\mathbf{x})$ to a configuration and
+    use it to describe relative probability, often through
 
-$$
-p_{\theta}(\mathbf{x})
-=
-\frac{e^{-E_{\theta}(\mathbf{x})}}{Z_{\theta}}.
-$$
+    $$
+    p_{\theta}(\mathbf{x})
+    =
+    \frac{e^{-E_{\theta}(\mathbf{x})}}{Z_{\theta}}.
+    $$
 
-A **Restricted Boltzmann Machine (RBM)** is a historical example with visible and hidden units
-and no connections within either layer. RBMs help explain early probabilistic deep learning,
-although VAEs and other modern generative approaches are more suitable here for an extended
-practical exercise.
+    Here $Z_\theta$ normalizes the distribution. This learned score need not be a physical energy. A **Restricted Boltzmann Machine (RBM)** has visible and hidden units
+    and no connections within either layer. RBMs help explain early probabilistic deep learning,
+    although VAEs and other modern generative approaches are more suitable here for an extended
+    practical exercise.
 
 ### Architectural Comparison
 
@@ -4552,9 +4594,9 @@ practical exercise.
 
 ### Suggested Final Assignment
 
-Choose a public molecular dataset, such as Delaney ESOL, and use a consistent training,
+Choose a public molecular regression dataset, such as Delaney ESOL. Group equivalent structures before making one shared training,
 validation, and test split. Train an FNN on Morgan fingerprints and one sequence model (CNN or
-RNN) on SMILES. Compare with a simple baseline, report MAE/RMSE or suitable classification
-metrics, and discuss leakage, duplicate molecules, model complexity, and uncertainty. As an
+RNN) on SMILES. Compare with a training-mean baseline. Report MAE and RMSE in the target units
+(log₁₀ solubility for ESOL), and discuss leakage, duplicate molecules, model complexity and variation across seeds. As an
 optional extension, train a VAE on the training-set fingerprints and examine the learned
 latent distribution. Do not select architectures or hyperparameters using the final test set.

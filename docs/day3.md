@@ -13,11 +13,10 @@
 
     The examples use Python, NumPy, pandas, Matplotlib, and scikit-learn.
     Molecular exercises additionally require RDKit, while specialized sections
-    use packages such as SELFIES, Biopython, ASE, pymatgen, Matminer, or DeepChem.
-    Install the relevant optional packages before running a particular example.
+    use packages such as SELFIES, Biopython, ASE, NetworkX, pymatgen, Matminer, SHAP or DeepChem.
+    Install only what you need in the active kernel, for example `%pip install selfies biopython ase networkx`. The database examples use `pubchempy` and `chembl_webresource_client`.
     Some exercises download public datasets or protein structures and therefore
-    require an internet connection. Unless stated otherwise, each example is
-    self-contained; the complete pipeline in Section 7 runs sequentially.
+    require an internet connection. 
 
 ## 1. Introduction to ML in Molecular Systems
 
@@ -78,7 +77,7 @@ can guide experiments, rather than replace clinical evaluation.
 **Antibiotic Discovery**
 
 In 2020, researchers used a machine learning model trained on compounds with known antibacterial 
-activity to identify Halicin as a promising antibiotic candidate. Halicin has a chemical structure 
+activity to identify [halicin](https://pubmed.ncbi.nlm.nih.gov/32084340/) as a promising antibiotic candidate. Halicin has a chemical structure
 that differs substantially from those of many conventional antibiotics and showed activity against 
 several drug-resistant bacterial species. This study demonstrated how machine learning can search 
 chemical space for candidates that may be difficult to identify using traditional screening strategies.
@@ -114,10 +113,10 @@ make better use of limited labeled datasets.
 Molecular models must respect physical and chemical constraints relevant to
 their prediction task. These may include valid atomic valences, conservation
 laws, and symmetries under translation, rotation, and permutation of equivalent
-atoms. For example, a scalar molecular energy is invariant to rigid rotation,
+atoms. For example, the potential energy of an isolated molecule is invariant to rigid rotation,
 whereas a predicted force vector should rotate with the molecule. Equivariant
 architectures encode such transformation rules, while energy-conserving force
-models can obtain forces from the gradient of a learned potential energy.
+models can obtain forces from the negative gradient of a learned potential energy, $\mathbf{F}_i=-\nabla_{\mathbf{r}_i}E$.
 
 #### Interpretability Requirements
 
@@ -241,7 +240,7 @@ lowercase, such as `n` for aromatic nitrogen.
     if mol is None:
         raise ValueError(f"Invalid SMILES: {smiles}")
 
-    print(f"Valid molecule with {mol.GetNumAtoms()} atoms")
+    print(f"Parsed aspirin with {mol.GetNumHeavyAtoms()} heavy atoms (hydrogens omitted)")
 
     # Visualize
     img = Draw.MolToImage(mol, size=(300, 300))
@@ -281,12 +280,12 @@ from rdkit import Chem
 smiles_variants = ["CCO", "OCC", "C(O)C"]
 # Canonicalization gives a consistent string for the same parsed graph,
 # but does not automatically harmonize protonation states or tautomers.
-canonical = Chem.MolToSmiles(Chem.MolFromSmiles("OCC"))
-# -> 'CCO'
+canonical = [Chem.MolToSmiles(Chem.MolFromSmiles(s)) for s in smiles_variants]
+print(canonical)  # All three strings give CCO.
 ```
 
-- **No 3D information**: SMILES encodes connectivity but not geometry. Stereoisomers that differ 
-only in 3D arrangement require explicit stereochemistry notation (@ / @@), and even then the 
+- **No explicit 3D coordinates**: SMILES can specify stereochemistry, including tetrahedral configurations
+(`@` / `@@`) and double-bond geometry (forward slashes and backslashes). Even when stereochemistry is specified, the
 string carries no atomic coordinates.
 
 ```python
@@ -296,10 +295,11 @@ string carries no atomic coordinates.
 alanine_a = "N[C@@H](C)C(=O)O"
 alanine_b = "N[C@H](C)C(=O)O"
 # RDKit can assign the CIP (R/S) label:
-#   from rdkit import Chem
-#   m = Chem.MolFromSmiles(alanine_a)
-#   Chem.AssignStereochemistry(m, cleanIt=True, force=True)
-#   print(m.GetAtomWithIdx(1).GetPropsAsDict().get("_CIPCode"))
+from rdkit import Chem
+for s in (alanine_a, alanine_b):
+    m = Chem.MolFromSmiles(s)
+    Chem.AssignStereochemistry(m, cleanIt=True, force=True)
+    print(s, m.GetAtomWithIdx(1).GetPropsAsDict().get("_CIPCode"))
 ```
 
 - **Sequence-based**: Hard to capture graph structure directly.
@@ -312,8 +312,8 @@ from rdkit import Chem
 
 valid = "CCO"
 invalid = "C1CCC"  # Unmatched ring-closure digit.
-print(Chem.MolFromSmiles(valid) is not None)
-print(Chem.MolFromSmiles(invalid) is None)
+print(Chem.MolFromSmiles(valid) is not None)  # True
+print(Chem.MolFromSmiles(invalid) is None)  # True. RDKit also reports the expected parse error.
 ```
 
 ### 2.2 SELFIES (Self-Referencing Embedded Strings)
@@ -430,7 +430,7 @@ may be useful for machine learning.
 
 **Important parameters:**
 
-* **Radius:** controls the size of the local atomic environments included in the fingerprint
+* **Radius:** maximum number of bonds from the central atom. The number in an ECFP name is the diameter, twice the radius. RDKit Morgan fingerprints are ECFP-like.
 
   * **Radius 1 (ECFP2):** captures environments extending approximately one bond from each atom
   * **Radius 2 (ECFP4):** captures larger local environments and is a commonly used choice
@@ -446,11 +446,11 @@ may be useful for machine learning.
 #### MACCS Keys
 
 MACCS keys are predefined structural fingerprints that represent molecules using a fixed collection 
-of 166 chemical patterns. Each key indicates whether a particular substructure, functional group, 
+of 166 numbered keys. Most keys indicate whether a particular substructure, functional group,
 or bonding motif is present in the molecule. Because the features are predefined and chemically 
 interpretable, MACCS keys are commonly used for molecular similarity searches, clustering, and other 
 cheminformatics tasks. In RDKit, the fingerprint has 167 positions because bit 0 is unused, 
-while the 166 defined MACCS keys occupy positions 1 through 166.
+while positions 1 through 166 follow the public numbering. [RDKit leaves key 1 undefined](https://rdkit.org/docs/source/rdkit.Chem.MACCSkeys.html).
 
 ??? note "Example"
 
@@ -465,13 +465,13 @@ while the 166 defined MACCS keys occupy positions 1 through 166.
     # 2. Generate MACCS fingerprint
     maccs = MACCSkeys.GenMACCSKeys(mol)
 
-    # RDKit returns 167 bits (index 0 unused; 166 defined keys)
+    # RDKit returns 167 bits (index 0 unused, key 1 undefined).
     print(f"MACCS keys length: {len(maccs)}")
 
     # 3. Structural feature interpretation
-    # Each bit flags a predefined substructure pattern (element types,
+    # Most keys flag a predefined structural pattern (element types,
     # ring systems, functional groups, connectivity motifs, and so on).
-    # The exact SMARTS definitions are part of RDKit's MACCS key set.
+    # Keys 125 and 166 require additional logic beyond SMARTS matching.
 
     # 4. Convert fingerprint to NumPy array
     maccs_array = np.array(list(maccs.ToBitString()), dtype=int)
@@ -482,8 +482,8 @@ while the 166 defined MACCS keys occupy positions 1 through 166.
 
 **Advantages**:
 
-- Interpretable: Each bit has a defined meaning
-- Compact: 167-bit vector (166 defined keys)
+- Interpretable: Most keys describe a specific structural feature
+- Compact: 167-bit vector in RDKit
 - Good for similarity searching
 
 **Limitations**:
@@ -494,7 +494,7 @@ while the 166 defined MACCS keys occupy positions 1 through 166.
 #### RDKit Fingerprints
 
 RDKit fingerprints are topological molecular representations that capture structural information 
-by examining paths of connected atoms and bonds within a molecule. They are frequently used in 
+by examining connected paths and, by default, branched subgraphs within a molecule. They are frequently used in
 cheminformatics for tasks such as molecular similarity comparison, clustering, virtual screening, 
 and machine learning based on molecular structure.
 
@@ -642,7 +642,7 @@ Common types of 3D molecular representations include:
 Cartesian coordinates provide a direct description of atomic positions in three-dimensional space, 
 although the numerical coordinates change when the molecule is translated or rotated. Other representations, 
 such as interatomic distances, can provide geometric information that is naturally invariant to 
-global rotations and translations.
+global rotations and translations. Distances alone also remain unchanged on reflection and cannot distinguish enantiomers.
 
 #### Example: Generating 3D Coordinates with RDKit
 
@@ -681,7 +681,7 @@ global rotations and translations.
 
     # 4. Extract atomic coordinates
     conf = mol.GetConformer(conf_id)
-    print("\nAtomic coordinates:\n")
+    print("\nAtomic coordinates (Å):\n")
 
     for atom in mol.GetAtoms():
 
@@ -741,7 +741,7 @@ Common protein representations include:
 
     # Read with ASE
     protein = read(filename, format="proteindatabank")
-    print("Number of atoms:", len(protein))
+    print("Number of atoms in the PDB model (including any ligands and waters):", len(protein))
 
     for index, atom in enumerate(protein[:5]):
         x, y, z = atom.position
@@ -764,7 +764,7 @@ z_i
 \end{bmatrix},
 $$
 
-where $\mathbf{r}_i$ represents the position of atom $i$ in three-dimensional space.
+where $\mathbf{r}_i$ represents the position of atom $i$ in ångströms (Å). Check for missing atoms and alternate locations before using a PDB model.
 
 Such coordinate-based representations can serve as the starting point for calculating interatomic 
 distances, constructing molecular graphs, performing atomistic simulations, or preparing geometric 
@@ -792,7 +792,7 @@ All molecules in a dataset must use consistent distance units and atom-ordering
 conventions. The matrix is a structural descriptor, not a complete molecular
 electrostatic-energy calculation.
 
-??? note "Example"
+??? note "Advanced: Coulomb matrix and its eigenvalues"
 
     ```python
     # Coulomb matrix representation for a small protein-like backbone fragment
@@ -809,7 +809,7 @@ electrostatic-energy calculation.
 
     atom_symbols = np.array([ "N", "C", "C", "O", "N", "C", "C", "O" ])
 
-    coordinates = np.array([
+    coordinates = np.array([  # Illustrative coordinates in Å
         [0.00, 0.00, 0.00],   # N
         [1.45, 0.10, 0.00],   # CA
         [2.10, 1.45, 0.00],   # C
@@ -869,8 +869,8 @@ electrostatic-energy calculation.
     print("\nFeature vector shape:", feature_vector.shape)
 
     # 4. Optional: use the sorted eigenvalues as a compact representation
-    # Eigenvalues are useful because they provide a fixed-length
-    # summary of the matrix and are invariant to atom ordering.
+    # The spectrum is invariant to atom ordering, with one value per atom.
+    # To batch molecules of different sizes, pad to a common length.
 
     eigenvalues = np.linalg.eigvalsh(C)
     eigenvalues = np.sort(eigenvalues)[::-1]
@@ -922,7 +922,7 @@ others are empirical estimates derived from molecular structure.
 
     # 2. Average molecular weight
     mw = Descriptors.MolWt(mol)
-    print( f"Molecular Weight: {mw:.2f} g/mol")
+    print( f"Molar mass: {mw:.2f} g/mol")
 
     # 3. Estimated lipophilicity
     # Wildman-Crippen estimate of LogP
@@ -939,8 +939,8 @@ others are empirical estimates derived from molecular structure.
     print( f"Molar Refractivity: {mr:.2f}")
     ```
 
-`MolWt` provides the average molecular weight, while `MolLogP` estimates the octanol/water 
-partition coefficient and is commonly used as a measure of lipophilicity. `TPSA` estimates the 
+`MolWt` provides the average molecular weight. `MolLogP` estimates the base-10 logarithm of the octanol/water
+partition coefficient for the neutral molecule, a measure of lipophilicity. `TPSA` estimates the
 molecular polar surface area from topological information and is frequently used when studying 
 properties such as permeability. `MolMR` provides an estimate of molar refractivity.
 
@@ -1065,7 +1065,7 @@ For flexible molecules, different conformations may therefore produce different 
     elif status == 1:
         print( "MMFF optimization did not fully converge.")
     else:
-        print( "MMFF force field could not be initialized.")
+        raise RuntimeError("MMFF force field could not be initialized.")
 
     # 5. Calculate 3D descriptors
     asphericity = Descriptors3D.Asphericity( mol_3d, confId=conf_id)
@@ -1085,8 +1085,8 @@ For flexible molecules, different conformations may therefore produce different 
 The **inertial shape factor** is another descriptor derived from those principal moments, 
 while the **radius of gyration** measures the overall spatial extent of the molecular structure.
 
-Because these descriptors depend on atomic coordinates, conformer generation and geometry 
-optimization should be performed before they are calculated.
+For descriptors of a modeled conformer, document how it was generated and optimized.
+For experimental structures, decide whether optimization would change the geometry of interest.
 
 #### Drug-Likeness Metrics
 
@@ -1147,7 +1147,7 @@ The QED calculation includes information such as:
 * Aromatic ring count
 * Structural alerts
 
-The resulting QED score ranges approximately from
+The QED score satisfies
 
 $$
 0 \leq \mathrm{QED} \leq 1,
@@ -1434,7 +1434,7 @@ Additional chemical information can be stored as node and edge attributes.
 
 #### Adjacency Matrix Representation
 
-The connectivity of a graph can also be represented using an **adjacency matrix** (A). For an 
+The connectivity of a graph can also be represented using an **adjacency matrix** $A$. For an
 unweighted molecular graph,
 
 $$
@@ -1519,7 +1519,7 @@ adjacency matrix.
     The first carbon is connected to the second carbon, which is connected to oxygen.
 
     Self-connections are not chemical bonds and are therefore absent from this matrix. Some 
-    graph neural network architectures add self-loops later as part of the message-passing procedure.
+    graph neural network architectures add self-loops during message passing. Use `n_atoms` to mask the padded rows and columns.
 
 #### Node and Edge Features
 
@@ -1624,23 +1624,23 @@ between categories.
         )
     ```
 
-    This is a simple example that is useful for teaching but in production molecular GNNs often 
-    include additional node features such as chirality, valence, atomic mass, and charge, as 
-    well as edge features such as stereochemistry and bond order.
+    This example omits stereochemistry. Depending on the task, molecular graph neural networks (GNNs) may
+    include additional node features such as chirality, valence and atomic mass, as
+    well as edge features such as double-bond stereochemistry.
 
 #### Protein Graph Representations
 
 Proteins can also be represented as graphs. One common coarse-grained representation
-assigns each amino acid residue to a node and uses its C$^\alpha$ atom as the
+assigns each amino acid residue to a node and uses its $C_\alpha$ atom as the
 representative three-dimensional coordinate.
 
 Two different types of relationships are especially useful:
 
 * **Sequence edges** connect residues that are adjacent in the protein sequence.
-* **Spatial-contact edges** connect residues whose C$^\alpha$ atoms lie within a chosen
+* **Spatial-contact edges** connect residues whose $C_\alpha$ atoms lie within a chosen
 three-dimensional cutoff.
 
-For two residues $i$ and $j$, their C$^\alpha$ distance is
+For two residues $i$ and $j$, their $C_\alpha$ distance is
 
 $$
 d_{ij} = \left\| \mathbf{r}_i - \mathbf{r}_j \right\|_2.
@@ -1649,14 +1649,14 @@ $$
 A simple contact criterion is
 
 $$
-(i,j)\in E \quad\text{if}\quad d_{ij}\leq r_{\mathrm{cut}}.
+(i,j)\in E_{\mathrm{contact}} \quad\text{if}\quad i\ne j \text{ and } d_{ij}\leq r_{\mathrm{cut}}.
 $$
 
-A cutoff around 8 Å is often used for illustrative C$^\alpha$ contact graphs, although 
+A cutoff around 8 Å is often used for illustrative $C_\alpha$ contact graphs, although 
 the appropriate definition depends on the scientific problem.
 
-The following example constructs a residue-level graph directly from the C$^\alpha$ atoms of 
-chain A in the **3MUF** PDB structure.
+The following example constructs a residue-level graph directly from the $C_\alpha$ atoms of 
+chain A in the [3MUF PDB structure](https://www.rcsb.org/structure/3MUF).
 
 ??? note "Example"
 
@@ -1739,7 +1739,7 @@ chain A in the **3MUF** PDB structure.
         )
 
     # 5. Add sequence-neighbor edges.
-    # Avoid connecting across gaps in the observed residue numbering.
+    # Consecutive residue numbers are a proxy. Check insertion codes and chain breaks for other structures.
     for i in range( len(residues) - 1):
 
         if residues[i + 1]["residue_number"] != residues[i]["residue_number"] + 1:
@@ -1821,9 +1821,9 @@ chain A in the **3MUF** PDB structure.
     ```
 
 
-    In this representation, each graph node corresponds to one amino acid residue and stores 
-    the three-dimensional coordinate of its C$^\alpha$ atom. Sequence-neighbor edges preserve 
-    the primary protein sequence, while spatial-contact edges introduce information about 
+    In this representation, each node corresponds to one observed standard amino acid residue with a $C_\alpha$ atom and stores
+    its three-dimensional coordinates. Sequence-neighbor edges approximate adjacency in
+    the primary sequence, while spatial-contact edges introduce information about
     the folded three-dimensional structure.
 
     The graph therefore combines two different forms of protein information:
@@ -1884,9 +1884,9 @@ order and basis resolution provides progressively more detailed information
 about the local atomic environment.
 
 For proteins, ACE can be applied to an all-atom representation or to a coarse-grained representation based on 
-selected atoms such as the C$^\alpha$ atoms of amino acid residues.
+selected atoms such as the $C_\alpha$ atoms of amino acid residues.
 
-??? info "Advanced material"
+??? info "Advanced: constructing invariant ACE features"
 
     *Local Atomic Environment*
 
@@ -1894,7 +1894,7 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
     a cutoff radius $r_{\mathrm{cut}}$:
 
     $$
-    \mathcal{N}_i = \left\{ j \; \middle| \; r_{ij} < r_{\mathrm{cut}} \right\}.
+    \mathcal{N}_i = \left\{ j \ne i \; \middle| \; r_{ij} < r_{\mathrm{cut}} \right\}.
     $$
 
     where
@@ -1944,7 +1944,7 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
     A_{\nu_1}^{(i)} A_{\nu_2}^{(i)} \cdots A_{\nu_p}^{(i)}
     $$
 
-    contains information involving increasingly large atomic clusters.
+    contains correlations of up to $p$ neighbors, or body order at most $p+1$ including the center. Each $\nu$ collects the basis indices.
     For example, low-order terms primarily describe radial relationships between the central atom 
     and its neighbors, while higher-order terms encode angular and many-body correlations involving 
     several atoms simultaneously.
@@ -2003,7 +2003,7 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
     hydrogen. These descriptors can then be used as input to machine learning models for atomistic 
     properties or interatomic potentials.
     A simpler coarse-grained protein representation can instead assign one point to each amino acid 
-    using its C$^\alpha$ coordinate:
+    using its $C_\alpha$ coordinate:
 
     $$
     \mathbf{r}_i^{C_\alpha} =
@@ -2014,24 +2014,24 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
     \end{bmatrix}.
     $$
 
-    Local environments are then constructed from neighboring C$^\alpha$ atoms:
+    Local environments are then constructed from neighboring $C_\alpha$ atoms:
 
     $$
-    \mathcal{N}_i^{C_\alpha} = \left\{ j \; \middle| \;
+    \mathcal{N}_i^{C_\alpha} = \left\{ j\ne i \; \middle| \;
     \left\|\mathbf{r}_j^{C_\alpha} - \mathbf{r}_i^{C_\alpha}\right\|
     < r_{\mathrm{cut}} \right\}.
     $$
 
     This coarse-grained representation captures aspects of local protein geometry but, 
-    if only C$^\alpha$ coordinates are used, it does not contain the detailed atomic chemistry 
+    if only $C_\alpha$ coordinates are used, it does not contain the detailed atomic chemistry 
     of the amino-acid side chains.
 
 #### Example: Low-Order ACE Representation of 3MUF
 
-??? note "Example"
+??? note "Advanced: computing two-body and three-body features for 3MUF"
 
     The following example illustrates the basic ideas behind ACE using the
-    C$^\alpha$ atoms from chain A of `3MUF.pdb`.
+    $C_\alpha$ atoms from chain A of `3MUF.pdb`.
 
     For clarity, the example implements a **small low-order ACE-style invariant basis directly in Python** 
     rather than relying on a specialized ACE potential package. It includes radial two-body information 
@@ -2153,6 +2153,8 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
             vector = coord - center
             distance = np.linalg.norm(vector)
 
+            if distance == 0:
+                raise ValueError("Distinct C-alpha sites have identical coordinates.")
             if distance < r_cut:
 
                 neighbor_vectors.append((vector, distance))
@@ -2242,7 +2244,7 @@ selected atoms such as the C$^\alpha$ atoms of amino acid residues.
     \end{bmatrix},
     $$
 
-    where each row represents the local structural environment surrounding one C$^\alpha$ atom.
+    where each row represents one $C_\alpha$ environment. Check that the code gives $4+4(3+1)=20$ columns and that a rigid rotation leaves them unchanged up to roundoff.
 
     The example combines two levels of structural information. The radial terms 
     describe the distribution of neighboring residues around the central residue, while 
@@ -2341,8 +2343,8 @@ periodic neighbors using `pymatgen`.
     ```
 
 This example demonstrates why periodicity is essential: some of the six nearest chlorine
-neighbors of a sodium atom belong to adjacent unit cells. A representation that ignores
-periodic images would incorrectly describe atoms near the cell boundaries.
+neighbors of a sodium ion belong to adjacent unit cells. Each Na–Cl distance is $5.64/2=2.82$ Å. Ignoring
+periodic images would undercount the neighbors near cell boundaries.
 
 ## 3. Traditional Machine Learning Methods
 
@@ -2381,7 +2383,7 @@ chosen descriptors, and they provide useful baselines for more complex neural ne
     X_train_standard = standard_scaler.fit_transform(X_train)
     X_test_standard = standard_scaler.transform(X_test)
 
-    # Min-Max scaling: range [0, 1]
+    # Min-max scaling maps the training range to [0, 1]. Test values can fall outside it.
     minmax_scaler = MinMaxScaler()
 
     X_train_minmax = minmax_scaler.fit_transform(X_train)
@@ -2479,10 +2481,10 @@ Each tree in the forest is typically trained using a **bootstrap sample** of the
 Bootstrap sampling draws observations randomly with replacement, meaning that some training samples 
 may appear multiple times while others are not selected for a particular tree.
 
-Additional randomness is introduced when splitting nodes. Rather than considering every available 
-feature at each split, the algorithm evaluates only a randomly selected subset of features. This 
+A forest can also introduce randomness when splitting nodes. With `max_features="sqrt"`,
+the algorithm initially considers a random subset of features at each split. This
 encourages the individual trees to learn somewhat different patterns and reduces the correlation 
-between them.
+between them. In scikit-learn, `RandomForestRegressor` defaults to `max_features=1.0`, which considers all features.
 
 The individual decision trees are usually grown independently and can be relatively deep. Their 
 predictions are then combined. For a regression problem containing $M$ trees, the Random Forest prediction 
@@ -2510,8 +2512,8 @@ descriptor set provided by Matminer.
 
 This dataset contains **compositions, not atomic coordinates or crystal structures**.
 Consequently, this model cannot distinguish polymorphs with the same composition.
-The random split below demonstrates the workflow; published Matbench benchmark scores
-should instead use the benchmark's prescribed cross-validation folds.
+The random splits below illustrate the workflow. Use the prescribed benchmark folds
+for Matbench comparisons. Reserve the test set for the end of the tuning example.
 
 Random Forests do not normally require feature standardization because decision-tree splits 
 depend on feature thresholds rather than distances between samples.
@@ -2542,7 +2544,8 @@ depend on feature thresholds rather than distances between samples.
     ].apply( lambda x: x if isinstance(x, Composition) else Composition(x))
 
     # 3. Generate composition-based descriptors
-    featurizer = ElementProperty.from_preset( "magpie", impute_nan=True)
+    featurizer = ElementProperty.from_preset("magpie", impute_nan=True)
+    featurizer.set_n_jobs(1)  # Increase only within your allocation.
 
     df = featurizer.featurize_dataframe( df, col_id="composition", ignore_errors=False)
 
@@ -2559,8 +2562,9 @@ depend on feature thresholds rather than distances between samples.
     y = y.loc[valid_rows]
     print( "\nNumber of features:", X.shape[1])
 
-    # 5. Split into training and test sets
-    X_train, X_test, y_train, y_test = ( train_test_split( X, y, test_size=0.20, random_state=42))
+    # 5. Reserve the test set, then set aside validation data for the baseline and importance plots.
+    X_dev, X_test, y_dev, y_test = train_test_split(X, y, test_size=0.20, random_state=42)
+    X_train, X_val, y_train, y_val = train_test_split(X_dev, y_dev, test_size=0.20, random_state=42)
 
     # 6. Define the Random Forest model
     rf_reg = RandomForestRegressor(
@@ -2572,28 +2576,28 @@ depend on feature thresholds rather than distances between samples.
         bootstrap=True,
         oob_score=True,
         random_state=42,
-        n_jobs=-1
+        n_jobs=1
     )
 
     # 7. Train the model
     rf_reg.fit( X_train, y_train)
 
-    # 8. Predict the test data
-    y_pred = rf_reg.predict( X_test)
+    # 8. Predict the validation data
+    y_pred = rf_reg.predict( X_val)
 
     # 9. Evaluate model performance
-    r2 = r2_score( y_test, y_pred)
-    mse = mean_squared_error( y_test, y_pred)
+    r2 = r2_score( y_val, y_pred)
+    mse = mean_squared_error( y_val, y_pred)
     rmse = np.sqrt(mse)
-    mae = mean_absolute_error( y_test, y_pred)
+    mae = mean_absolute_error( y_val, y_pred)
 
-    print( f"\nTest R²:   {r2:.3f}")
-    print( f"Test MAE:  {mae:.3f} eV")
-    print( f"Test RMSE: {rmse:.3f} eV")
+    print( f"\nValidation R²:   {r2:.3f}")
+    print( f"Validation MAE:  {mae:.3f} eV")
+    print( f"Validation RMSE: {rmse:.3f} eV")
     print( f"OOB R²:    " f"{rf_reg.oob_score_:.3f}")
 
     # 10. Cross-validation on the training set
-    cv_scores = cross_val_score( rf_reg, X_train, y_train, cv=5, scoring="r2", n_jobs=-1)
+    cv_scores = cross_val_score( rf_reg, X_train, y_train, cv=5, scoring="r2", n_jobs=1)
     print( "\nCross-validation R²:")
     print( f"{cv_scores.mean():.3f} " f"± {cv_scores.std():.3f}")
 
@@ -2637,15 +2641,15 @@ $$
 y = E_{\mathrm{gap}},
 $$
 
-the problem is formulated as a regression task. The final model predicts the experimental 
-band gap of previously unseen inorganic compositions.
+this is a regression task. To test generalization to new compositions, check that equivalent
+formulas stay in the same partition, for example by grouping on the reduced formula.
 
 #### Out-of-Bag Estimation
 
 Bootstrap sampling also provides a convenient internal estimate of model performance. 
 When a bootstrap sample containing $N$ draws is constructed from $N$ training 
-observations, some samples are not selected for that particular tree. On average, 
-approximately (36.8%) of the observations are excluded and are referred to as **out-of-bag (OOB) samples**.
+observations, some samples are not selected for that particular tree. The
+expected fraction excluded is $(1-1/N)^N$, about 36.8% for large $N$. These are **out-of-bag (OOB) samples**.
 
 These observations can be passed through trees for which they were not included during 
 training, providing an internal estimate of predictive performance without
@@ -2654,10 +2658,10 @@ creating an additional validation subset.
 In scikit-learn, OOB estimation can be enabled using
 
 ```python
-oob_score=True
+print(rf_reg.get_params()["oob_score"])  # Check the setting used in the band-gap example.
 ```
 
-and the resulting score can be accessed through
+After fitting, inspect the OOB score (here $R^2$) with
 
 ```python
 rf_reg.oob_score_
@@ -2686,7 +2690,7 @@ variables are strongly correlated.
 trained, one feature is randomly shuffled while all other features remain unchanged. If model 
 performance decreases substantially, the model was relying strongly on that feature.
 
-??? note "Example"
+??? note "Example using the fitted Matbench forest above"
 
     ```python
     import numpy as np
@@ -2696,10 +2700,10 @@ performance decreases substantially, the model was relying strongly on that feat
     )
 
     # Calculate permutation importance
-    # using the held-out test set
+    # using the validation set, keeping the final test set untouched
     result = permutation_importance(
-        rf_reg, X_test, y_test, scoring="r2",
-        n_repeats=5, random_state=42, n_jobs=-1
+        rf_reg, X_val, y_val, scoring="r2",
+        n_repeats=5, random_state=42, n_jobs=1
     )
 
     # Rank features
@@ -2764,7 +2768,7 @@ For a rigorous study, perform all tuning and model selection using training
 data and cross-validation, then evaluate the selected model on the test set
 **only once**. Repeatedly consulting test results can bias model selection.
 
-??? note "Example"
+??? note "Advanced: tune the Matbench forest after running the band-gap example"
 
     ```python
     from sklearn.ensemble import ( RandomForestRegressor)
@@ -2783,10 +2787,10 @@ data and cross-validation, then evaluate the selected model on the test set
     random_search = RandomizedSearchCV(
         estimator=RandomForestRegressor( random_state=42, n_jobs=1),
         param_distributions=param_dist,
-        n_iter=20, cv=5, scoring="r2", random_state=42, n_jobs=-1)
+        n_iter=10, cv=3, scoring="r2", random_state=42, n_jobs=1)
 
-    # Tune using training data only
-    random_search.fit( X_train, y_train)
+    # Use the development partition, including the earlier validation rows.
+    random_search.fit(X_dev, y_dev)
 
     print( "Best parameters:")
     print( random_search.best_params_)
@@ -2804,7 +2808,7 @@ data and cross-validation, then evaluate the selected model on the test set
     print( f"\nOptimized test R²: " f"{test_r2:.3f}")
     ```
 
-The hyperparameter search is performed using only the training set.
+The search uses cross-validation on the development data. The selected model is automatically refitted on all of those data.
 The final test score is an independent generalization estimate only if the
 test data have not influenced earlier modeling decisions.
 
@@ -2829,8 +2833,8 @@ $$
 \mathrm{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
 $$
 
-The coefficient of determination $R^2$ measures the fraction of variance explained,
-relative to a baseline that always predicts the mean $\bar{y}$:
+For nonconstant targets, $R^2$ measures the relative reduction in squared error
+compared with a constant prediction equal to the evaluation-set mean $\bar{y}$.
 
 $$
 R^2 = 1 - \frac{\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
@@ -2883,8 +2887,8 @@ F_1 = 2\frac{\mathrm{Precision}\,\mathrm{Recall}}
 {\mathrm{Precision}+\mathrm{Recall}}.
 $$
 
-Precision measures how many predicted positive cases are correct, whereas recall
-measures how many actual positive cases are detected. Accuracy alone can be
+Precision measures the fraction of predicted positive cases that are correct, whereas recall
+measures the fraction of actual positive cases detected. Accuracy alone can be
 misleading for highly imbalanced datasets. The choice of metric should account
 for the scientific consequences of false positives and false negatives.
 
@@ -2900,25 +2904,25 @@ for the scientific consequences of false positives and false negatives.
     y_true = [1, 0, 1, 0, 1, 0, 0, 0]
     y_pred = [1, 0, 0, 0, 1, 1, 0, 0]
 
-    print("Confusion matrix:\n", confusion_matrix(y_true, y_pred))
+    print("Confusion matrix (active first):\n", confusion_matrix(y_true, y_pred, labels=[1, 0]))
     print(f"Accuracy:  {accuracy_score(y_true, y_pred):.3f}")
     print(f"Precision: {precision_score(y_true, y_pred):.3f}")
     print(f"Recall:    {recall_score(y_true, y_pred):.3f}")
     print(f"F1 score:  {f1_score(y_true, y_pred):.3f}")
     ```
 
-### 3.4 QSAR (Quantitative Structure–Activity Relationship)
+### 3.4 Quantitative Structure–Activity and Structure–Property Relationships
 
 **Quantitative Structure–Activity Relationship (QSAR)** modeling aims to establish mathematical 
-relationships between molecular structure and a measured biological activity or physicochemical 
-property. Molecules are typically converted into numerical representations, such as molecular 
-descriptors or fingerprints, which are then used as input to regression or classification models.
+relationships between molecular structure and a measured biological activity. For a physicochemical
+property such as solubility, the term **quantitative structure–property relationship (QSPR)** is more precise.
+Both approaches use numerical representations such as molecular descriptors or fingerprints for regression or classification.
 
 Traditional QSAR models commonly rely on engineered molecular features, although the predictive 
 algorithm itself may range from simple linear regression to methods such as support vector 
 machines, Random Forests, or neural networks.
 
-Typical QSAR applications include:
+Typical QSAR and QSPR applications include
 
 * prediction of biological activity,
 * toxicity assessment,
@@ -2926,7 +2930,7 @@ Typical QSAR applications include:
 * binding affinity estimation,
 * environmental fate and risk assessment.
 
-A typical QSAR workflow consists of three main stages:
+A typical QSAR or QSPR workflow includes three main stages.
 
 1. Convert each molecule into numerical descriptors or fingerprints.
 2. Assemble these molecular features into a feature matrix.
@@ -2955,7 +2959,7 @@ $$
 
 where $\mathbf{x}$ is the molecular feature vector and $\hat{y}$ is the predicted molecular property.
 
-#### Example: QSAR Model for Aqueous Solubility
+#### Example: QSPR Model for Aqueous Solubility
 
 The following example uses the **Delaney ESOL dataset**, which contains molecular 
 structures represented as SMILES strings together with experimentally measured aqueous solubilities.
@@ -2994,10 +2998,10 @@ regression model is trained to predict the measured logarithmic solubility.
         from a SMILES string.
         """
 
-        mol = Chem.MolFromSmiles(smiles)
+        mol = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) and smiles.strip() else None
 
         if mol is None:
-            return None
+            return {}  # Keep a row of missing descriptors so the target stays aligned.
 
         return {
             "MW":
@@ -3033,7 +3037,7 @@ regression model is trained to predict the measured logarithmic solubility.
     y = df[ "measured log solubility in mols per litre" ]
 
     # Remove invalid rows if necessary
-    valid_rows = X.notna().all(axis=1)
+    valid_rows = np.isfinite(X).all(axis=1) & np.isfinite(y)
 
     X = X.loc[valid_rows].reset_index( drop=True)
 
@@ -3051,8 +3055,8 @@ regression model is trained to predict the measured logarithmic solubility.
         )
     )
 
-    # 5. Define the QSAR regression model
-    model = RandomForestRegressor( n_estimators=300, random_state=42, n_jobs=-1)
+    # 5. Define the QSPR regression model
+    model = RandomForestRegressor( n_estimators=300, random_state=42, n_jobs=1)
 
     # 6. Train the model
     model.fit( X_train, y_train)
@@ -3084,7 +3088,7 @@ regression model is trained to predict the measured logarithmic solubility.
     plt.plot( [minimum, maximum], [minimum, maximum], linestyle="--")
     plt.xlabel("Experimental Log Solubility")
     plt.ylabel("Predicted Log Solubility")
-    plt.title("QSAR Prediction of Aqueous Solubility")
+    plt.title("QSPR Prediction of Aqueous Solubility")
     plt.tight_layout()
     plt.savefig( "qsar-solubility.png", dpi=300, bbox_inches="tight")
     plt.show()
@@ -3113,7 +3117,7 @@ where $S_{\mathrm{mol/L}}$ represents aqueous solubility in moles per liter.
 Model performance is evaluated using several regression metrics:
 **Mean Absolute Error (MAE)**, **Root Mean Squared Error (RMSE)**, or the coefficient of determination $R^2$. 
 
-This example illustrates the central QSAR workflow:
+This example illustrates the central QSPR workflow:
 
 ```text
 SMILES
@@ -3125,13 +3129,13 @@ Molecular descriptors
 Feature matrix
    |
    v
-QSAR regression model
+QSPR regression model
    |
    v
 Predicted molecular property
 ```
 
-In practical QSAR studies, additional steps are usually required, including descriptor selection, 
+In practical QSPR studies, additional steps are usually required, including descriptor selection, 
 cross-validation, hyperparameter optimization, applicability-domain analysis, and careful selection 
 of training and test compounds. Scaffold-based splitting can also provide a more demanding 
 evaluation when the objective is to predict properties for structurally novel molecules.
@@ -3183,14 +3187,14 @@ evaluation when the objective is to predict properties for structurally novel mo
 
     ```python
     # ChEMBL example:
-    # Search for aspirin and retrieve related bioactivity data
+    # Look up aspirin and retrieve related bioactivity data
 
     import pandas as pd
     from chembl_webresource_client.new_client import new_client
 
-    # 1. Search for a molecule by name
+    # 1. Find the specific aspirin record by its stable ChEMBL identifier.
     molecule = new_client.molecule
-    results = molecule.search("aspirin")
+    results = molecule.filter(molecule_chembl_id="CHEMBL25")
 
     if not results:
         raise ValueError("No molecule found")
@@ -3209,12 +3213,12 @@ evaluation when the objective is to predict properties for structurally novel mo
 
     activities = activity.filter(
         molecule_chembl_id=aspirin["molecule_chembl_id"]
-    ).only( "target_chembl_id", "target_pref_name", "standard_type", "standard_value", "standard_units")
+    ).only("target_chembl_id", "target_pref_name", "standard_type", "standard_relation", "standard_value", "standard_units")
 
     # Convert first 10 records to DataFrame
     df = pd.DataFrame(list(activities[:10]))
 
-    print("\nBioactivity data")
+    print("\nBioactivity data (check assay, target, relation and units before comparing values)")
     print(df)
     ```
 
@@ -3222,10 +3226,10 @@ evaluation when the objective is to predict properties for structurally novel mo
 
 #### Molecular Standardization
 
-A basic first step is to remove salts and counterions and return a canonical SMILES.
+For a parent-molecule model, one option is to remove selected counterions and return canonical SMILES.
 Note that `SaltRemover` only strips a predefined list of common salts: it does not
 neutralize charges or normalize functional groups, so an isolated acetate anion or a
-zwitterion will remain charged.
+zwitterion may still carry formal charges.
 
 ??? note "Example"
 
@@ -3254,7 +3258,7 @@ zwitterion will remain charged.
     smiles_list = [
         "CC(=O)[O-].[Na+]",  # Sodium acetate
         "CCO",               # Ethanol
-        "[NH3+]CC[O-]"       # Zwitterionic form
+        "[NH3+]CC(=O)[O-]"  # Glycine zwitterion
     ]
 
     standardized = [ standardize_molecule(smiles) for smiles in smiles_list ]
@@ -3285,7 +3289,7 @@ Document the rules and apply them consistently to all dataset partitions.
         normalizer = rdMolStandardize.Normalizer()
         mol = normalizer.normalize(mol)
 
-        # 2. Keep only the largest fragment (removes salts/counterions)
+        # 2. Keep the largest fragment. Check that it is the species of interest.
         fragment_chooser = rdMolStandardize.LargestFragmentChooser()
         mol = fragment_chooser.choose(mol)
 
@@ -3298,7 +3302,7 @@ Document the rules and apply them consistently to all dataset partitions.
     smiles_list = [
         "CC(=O)[O-].[Na+]",  # Sodium acetate -> acetic acid
         "CCO",               # Ethanol
-        "[NH3+]CC[O-]"       # Zwitterion -> neutral form
+        "[NH3+]CC(=O)[O-]"  # Glycine represented in a formally neutral form after uncharging
     ]
 
     print([standardize(smiles) for smiles in smiles_list])
@@ -3411,16 +3415,16 @@ Ring-free molecules share the empty Murcko scaffold and consequently form one gr
 
 This example ties together the descriptors, models, and evaluation metrics from the
 previous sections in a complete workflow. The task is aqueous solubility prediction on
-the ESOL (Delaney) dataset, a standard benchmark of 1128 small molecules
+the processed ESOL (Delaney) dataset, a standard benchmark with 1,128 records
 (Delaney, J. Chem. Inf. Comput. Sci. 2004, 44, 1000–1005). The target is the base-10
 logarithm of aqueous solubility,
 
 $$
-y = \log_{10} S,
+y = \log_{10}\!\left(S/(1\,\mathrm{mol\,L^{-1}})\right),
 $$
 
 where $S$ is the solubility in mol/L. Working in log space is standard, since solubility
-spans many orders of magnitude.
+spans many orders of magnitude. This example splits rows randomly. Section 7 keeps identical structures together, so its test scores are not directly comparable.
 
 ### Complete Workflow
 
@@ -3438,13 +3442,13 @@ spans many orders of magnitude.
     import matplotlib.pyplot as plt
 
     # Step 1: Load data
-    url = "https://raw.githubusercontent.com/deepchem/deepchem/master/datasets/delaney-processed.csv"
+    url = "https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv"
     df = pd.read_csv(url)
     print(f"Dataset size: {len(df)}")
 
     # Step 2: Calculate Descriptors
     def calculate_descriptors(smiles):
-        mol = Chem.MolFromSmiles(smiles)
+        mol = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) and smiles.strip() else None
         if mol is None:
             return None
 
@@ -3469,7 +3473,7 @@ spans many orders of magnitude.
     records, targets, valid_smiles = [], [], []
     for smiles, solubility in zip(df['smiles'], df[target_col]):
         descriptors = calculate_descriptors(smiles)
-        if descriptors is not None:
+        if descriptors is not None and np.isfinite(solubility):
             records.append(descriptors)
             targets.append(solubility)
             valid_smiles.append(smiles)
@@ -3486,13 +3490,21 @@ spans many orders of magnitude.
 
     # Step 4: Train model
     # Note: feature scaling is intentionally omitted here. Random forests
-    # are invariant to monotonic per-feature rescaling, so standardization
-    # has no effect. Scaling matters for linear models, SVMs, k-NN, and
-    # neural networks, but not for tree-based models.
+    # split on ordered feature values, so ordinary standardization is
+    # generally unnecessary. Scaling matters for many regularized linear
+    # models, SVMs, k-NN methods and neural networks.
     model = RandomForestRegressor(n_estimators=100, random_state=42)
     model.fit(X_train, y_train)
 
-    # Step 5: Evaluate
+    # Step 5: Cross-validation on the training partition only.
+    # Keep the test set completely separate from model development.
+    cv = KFold(n_splits=5, shuffle=True, random_state=42)
+    cv_scores = cross_val_score(
+        model, X_train, y_train, cv=cv, scoring="r2"
+    )
+    print(f"\n5-fold CV R²: {cv_scores.mean():.3f} ± {cv_scores.std():.3f}")
+
+    # Step 6: Evaluate on the held-out rows. Repeat measurements may share a structure.
     y_pred = model.predict(X_test)
 
     rmse = np.sqrt(mean_squared_error(y_test, y_pred))
@@ -3504,20 +3516,12 @@ spans many orders of magnitude.
     print(f"MAE:  {mae:.3f}")
     print(f"R²:   {r2:.3f}")
 
-    # Step 6: Cross-validation on the training partition only.
-    # Keep the test set completely separate from model development.
-    cv = KFold(n_splits=5, shuffle=True, random_state=42)
-    cv_scores = cross_val_score(
-        model, X_train, y_train, cv=cv, scoring="r2"
-    )
-    print(f"\n5-fold CV R²: {cv_scores.mean():.3f} ± {cv_scores.std():.3f}")
-
     # Step 7: Visualize
     plt.figure(figsize=(8, 8))
     plt.scatter(y_test, y_pred, alpha=0.5)
     plt.plot( [y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'r--', lw=2)
-    plt.xlabel('True solubility (log M)')
-    plt.ylabel('Predicted solubility (log M)')
+    plt.xlabel('Measured log₁₀(S / 1 mol L⁻¹)')
+    plt.ylabel('Predicted log₁₀(S / 1 mol L⁻¹)')
     plt.title(f'Predictions (R² = {r2:.3f})')
     plt.axis('equal')
     plt.tight_layout()
@@ -3578,7 +3582,7 @@ choose the evaluation strategy that reflects the intended use of the model.
 
     y_pred_s = model_s.predict(X_test_s)
 
-    print("Results (scaffold split):")
+    print(f"Scaffold split: {len(train_idx)} training and {len(test_idx)} test molecules")
     print(f"RMSE: {np.sqrt(mean_squared_error(y_test_s, y_pred_s)):.3f}")
     print(f"MAE:  {mean_absolute_error(y_test_s, y_pred_s):.3f}")
     print(f"R²:   {r2_score(y_test_s, y_pred_s):.3f}")
@@ -3647,7 +3651,7 @@ and 2.7.
     ```
 
 The decoded SMILES may differ from the original text because several SMILES
-strings can describe the same molecular graph. For actual molecular generation,
+strings can describe the same molecular graph. Appending `[C]` to ethanol gives `CCOC` (methoxyethane). Explain why this is an ether. For molecular generation,
 the model must learn which SELFIES sequences produce *desirable* molecules,
 and generated candidates still require chemical and experimental validation.
 
@@ -3668,7 +3672,7 @@ represented as SMILES strings together with experimentally measured logarithmic 
 
 The Python blocks in this section form **one sequential example**: run them in
 order in the same notebook or Python session. Each step reuses variables defined
-in preceding steps, unlike the shorter standalone examples elsewhere in the module.
+in preceding steps. The optional SHAP example fits a separate demonstration model and can be skipped.
 
 The target property is
 
@@ -3695,13 +3699,13 @@ where $S_{\mathrm{mol/L}}$ is the aqueous solubility expressed in moles per lite
     from sklearn.ensemble import ( RandomForestRegressor, GradientBoostingRegressor)
     from sklearn.svm import SVR
 
-    from sklearn.model_selection import ( train_test_split, cross_val_score, KFold, RandomizedSearchCV)
+    from sklearn.model_selection import ( cross_val_score, RandomizedSearchCV)
     from sklearn.metrics import ( mean_absolute_error, mean_squared_error, r2_score)
 
     # Load the ESOL dataset
     url = (
-        "https://raw.githubusercontent.com/"
-        "deepchem/deepchem/master/datasets/"
+        "https://deepchemdata.s3-us-west-1.amazonaws.com/"
+        "datasets/"
         "delaney-processed.csv"
     )
 
@@ -3720,7 +3724,7 @@ where $S_{\mathrm{mol/L}}$ is the aqueous solubility expressed in moles per lite
 
 The dataset contains both molecular structures and several previously calculated properties. 
 In this example, however, molecular descriptors are recalculated directly from the SMILES 
-strings using RDKit.
+strings using RDKit. Exclude the supplied ESOL model predictions from the inputs to avoid relying on a model fitted to these data.
 
 ### Step 1: Feature Engineering
 
@@ -3749,7 +3753,7 @@ where $N$ is the number of molecules and $F$ is the number of molecular descript
         from a SMILES string.
         """
 
-        mol = Chem.MolFromSmiles(smiles)
+        mol = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) and smiles.strip() else None
 
         if mol is None:
             return None
@@ -3797,7 +3801,7 @@ where $N$ is the number of molecules and $F$ is the number of molecular descript
 
         features = ( calculate_molecular_features( smiles))
 
-        if features is not None:
+        if features is not None and np.isfinite(data.loc[idx, target_col]):
 
             features_list.append(features)
             valid_indices.append(idx)
@@ -3830,7 +3834,7 @@ $$
 r_{xy} = \frac{ \operatorname{cov}(x,y) }{ \sigma_x \sigma_y }.
 $$
 
-Correlation measures linear association and should not be interpreted as a
+Pearson correlation is undefined for constant variables. It measures linear association and should not be interpreted as a
 measure of causality or as a complete description of predictive importance.
 
 ??? note "Example"
@@ -3843,18 +3847,18 @@ measure of causality or as a complete description of predictive importance.
     # Check for non-finite values
     print( "\nNon-finite feature values:", np.sum( ~np.isfinite( X.to_numpy())))
 
-    # Feature statistics
-    print("\nFeature statistics:")
+    # Stop if a descriptor or target is invalid before proceeding.
+    if not (np.isfinite(X.to_numpy()).all() and np.isfinite(y.to_numpy()).all()):
 
-    print(X.describe())
+        raise ValueError("Investigate non-finite descriptors or targets before splitting.")
 
-    # Target statistics
-    print("\nTarget statistics:")
+    # Check for equivalent SMILES and keep each molecular graph in one partition.
+    valid_smiles = data.loc[valid_indices, smiles_col].reset_index(drop=True)
 
-    print(f"Mean: {y.mean():.3f}")
-    print(f"Std:  {y.std():.3f}")
-    print(f"Min:  {y.min():.3f}")
-    print(f"Max:  {y.max():.3f}")
+    groups = valid_smiles.map(lambda s: Chem.MolToSmiles(Chem.MolFromSmiles(s)))
+    print("Repeated structures:", groups.duplicated().sum())
+    # Keep replicate measurements together, even if the labels differ.
+    # Check whether temperature, pH or other conditions explain differences.
 
     # Feature-target correlations are calculated on the training set
     # in Step 3, after the data have been split.
@@ -3875,14 +3879,18 @@ The test set is kept separate until the final evaluation.
 ??? note "Example"
 
     ```python
-    X_train, X_test, y_train, y_test = (
-        train_test_split( X, y, test_size=0.20, random_state=42)
-    )
+    from sklearn.model_selection import GroupShuffleSplit, GroupKFold
+    split = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)
+    train_idx, test_idx = next(split.split(X, y, groups))
+    X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+    y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    train_groups = groups.iloc[train_idx]
+    assert set(train_groups).isdisjoint(groups.iloc[test_idx])
 
     print( f"\nTraining set size: " f"{len(X_train)}")
     print( f"Test set size: " f"{len(X_test)}")
 
-    # Examine correlations using only training samples.
+    print(X_train.describe(), y_train.describe())  # Explore only the training partition.
     # The held-out test set must not influence feature selection.
     correlations = X_train.corrwith(y_train).sort_values()
 
@@ -3895,9 +3903,9 @@ The test set is kept separate until the final evaluation.
     plt.close()
     ```
 
-This example uses a random train-test split for simplicity. In realistic QSAR applications, 
-a scaffold-based split can provide a more demanding evaluation because structurally related 
-molecules are prevented from appearing in both the training and test sets.
+This random split groups identical canonical SMILES. To assess transfer to new ring systems,
+use Murcko scaffolds as groups in both the outer split and cross-validation. This keeps molecules
+with the same scaffold together, although molecules with different scaffolds can still be similar.
 
 ### Step 4: Preprocessing
 
@@ -3976,7 +3984,7 @@ representing perfect predictions.
 
     ```python
     # Define cross-validation strategy
-    cv = KFold( n_splits=5, shuffle=True, random_state=42)
+    cv = GroupKFold(n_splits=5)  # Use the same molecular groups for every candidate.
 
     # Compare models
     print( "\nCross-validation results:")
@@ -3985,7 +3993,7 @@ representing perfect predictions.
 
     for name, model in models.items():
 
-        scores = cross_val_score( model, X_train, y_train, cv=cv, scoring="r2", n_jobs=-1)
+        scores = cross_val_score(model, X_train, y_train, groups=train_groups, cv=cv, scoring="r2", n_jobs=1)
         cv_results[name] = scores
 
         print( f"{name:20s}: " f"R² = " f"{scores.mean():.3f} " f"± " f"{scores.std():.3f}")
@@ -4002,7 +4010,7 @@ remains untouched during model comparison.
 ### Step 6: Hyperparameter Tuning
 
 Once the best-performing model family has been selected, its hyperparameters 
-can be optimized using cross-validation.
+can be tuned using cross-validation. This shortcut can miss a family that performs poorly at its default settings but improves with tuning.
 The appropriate hyperparameters depend on the selected algorithm. For example, 
 a Random Forest can be tuned by varying the number of trees, maximum tree depth, 
 minimum number of samples required for splitting, and number of features considered at each split.
@@ -4079,12 +4087,12 @@ To make the workflow general, a separate search space is defined for each candid
         cv=cv,
         scoring="r2",
         random_state=42,
-        n_jobs=-1,
+        n_jobs=1,
         verbose=1,
         refit=True
     )
 
-    random_search.fit( X_train, y_train)
+    random_search.fit(X_train, y_train, groups=train_groups)
 
     print("\nBest parameters:")
     print(random_search.best_params_)
@@ -4096,7 +4104,7 @@ To make the workflow general, a separate search space is defined for each candid
 
 The parameter names contain the prefix `model__` because the estimator is 
 stored inside a scikit-learn `Pipeline`.
-The test set is still not used during this stage.
+The best CV score was used for selection and can be optimistic. The test set remains separate.
 
 ### Step 7: Final Evaluation
 
@@ -4122,7 +4130,8 @@ Three common regression metrics are used: the **Mean Absolute Error (MAE)**, the
     test_rmse = np.sqrt( mean_squared_error( y_test, y_pred_test))
     test_mae = mean_absolute_error( y_test, y_pred_test)
 
-    # Report results
+    # Compare with a baseline that always predicts the training mean.
+    print(f"Baseline test RMSE: {np.sqrt(np.mean((y_test - y_train.mean())**2)):.3f}")
     print("\nFinal results:")
     print( "Training - " f"R²: {train_r2:.3f}, " f"RMSE: {train_rmse:.3f}, " f"MAE: {train_mae:.3f}")
     print( "Test     - " f"R²: {test_r2:.3f}, " f"RMSE: {test_rmse:.3f}, " f"MAE: {test_mae:.3f}")
@@ -4137,7 +4146,7 @@ but no single threshold establishes whether a model generalizes well. The train-
 difference should be interpreted together with cross-validation performance, dataset 
 size, split strategy, and the intended application domain.
 
-For this dataset, MAE and RMSE are expressed in units of logarithmic molar solubility.
+MAE and RMSE are in base-10 log solubility units. An absolute error of one log unit corresponds to a tenfold discrepancy in molar solubility.
 
 ### Step 8: Visualization and Analysis
 
@@ -4173,8 +4182,8 @@ or unusually difficult molecules.
     train_min = min( y_train.min(), y_pred_train.min())
     train_max = max( y_train.max(), y_pred_train.max())
     axes[0].plot( [train_min, train_max], [train_min, train_max], linestyle="--")
-    axes[0].set_xlabel("Experimental Solubility")
-    axes[0].set_ylabel("Predicted Solubility")
+    axes[0].set_xlabel("Experimental log₁₀(S / 1 mol L⁻¹)")
+    axes[0].set_ylabel("Predicted log₁₀(S / 1 mol L⁻¹)")
     axes[0].set_title( f"Training Set " f"(R² = {train_r2:.3f})")
 
     # Test data
@@ -4183,8 +4192,8 @@ or unusually difficult molecules.
     test_max = max( y_test.max(), y_pred_test.max())
 
     axes[1].plot( [test_min, test_max], [test_min, test_max], linestyle="--")
-    axes[1].set_xlabel("Experimental Solubility")
-    axes[1].set_ylabel("Predicted Solubility")
+    axes[1].set_xlabel("Experimental log₁₀(S / 1 mol L⁻¹)")
+    axes[1].set_ylabel("Predicted log₁₀(S / 1 mol L⁻¹)")
     axes[1].set_title( f"Test Set " f"(R² = {test_r2:.3f})")
 
     plt.tight_layout()
@@ -4215,7 +4224,7 @@ randomly shuffling one feature while leaving the others unchanged.
         scoring="r2",
         n_repeats=20,
         random_state=42,
-        n_jobs=-1
+        n_jobs=1
     )
 
     importance_df = pd.DataFrame({
@@ -4277,13 +4286,13 @@ and **global insights** by summarizing feature contributions across a dataset. H
 describe the behavior of the trained model rather than establishing causal relationships, and their 
 interpretation can be affected by correlated features and the choice of reference data.
 
-??? note "Example"
+??? note "Advanced: explain a separate Random Forest with SHAP (optional, requires shap)"
 
     ```python
     import numpy as np
     import pandas as pd
-    import matplotlib
-    matplotlib.use("Agg")  # Save plots without needing a display
+    # Independent demonstration. Keep the pipeline inputs, splits and predictions from Steps 1–7 intact.
+    # The plots are saved with savefig, which also works in a notebook.
     import matplotlib.pyplot as plt
     import shap
 
@@ -4296,16 +4305,16 @@ interpretation can be affected by correlated features and the choice of referenc
 
     # 1. Load the ESOL dataset
     url = (
-        "https://raw.githubusercontent.com/deepchem/deepchem/"
-        "master/datasets/delaney-processed.csv"
+        "https://deepchemdata.s3-us-west-1.amazonaws.com/"
+        "datasets/delaney-processed.csv"
     )
 
-    data = pd.read_csv(url)
-    smiles_col = "smiles"
-    target_col = "measured log solubility in mols per litre"
+    shap_data = pd.read_csv(url)
+    shap_smiles_col = "smiles"
+    shap_target_col = "measured log solubility in mols per litre"
 
     # 2. Calculate molecular descriptors
-    def calculate_descriptors(smiles):
+    def calculate_shap_descriptors(smiles):
 
         mol = Chem.MolFromSmiles(str(smiles))
 
@@ -4326,48 +4335,48 @@ interpretation can be affected by correlated features and the choice of referenc
 
     rows = []
 
-    for _, sample in data.iterrows():
+    for _, sample in shap_data.iterrows():
 
-        if pd.isna(sample[smiles_col]) or pd.isna(sample[target_col]):
+        if pd.isna(sample[shap_smiles_col]) or pd.isna(sample[shap_target_col]):
             continue
 
-        features = calculate_descriptors(sample[smiles_col])
+        features = calculate_shap_descriptors(sample[shap_smiles_col])
 
         if features is not None:
 
-            features["logS"] = float(sample[target_col])
+            features["logS"] = float(sample[shap_target_col])
             rows.append(features)
 
-    df = pd.DataFrame(rows)
+    shap_df = pd.DataFrame(rows)
 
-    X = df.drop(columns="logS")
-    y = df["logS"]
+    shap_X = shap_df.drop(columns="logS")
+    shap_y = shap_df["logS"]
 
     # 3. Train-test split
-    X_train, X_test, y_train, y_test = train_test_split( X, y, test_size=0.20, random_state=42)
+    shap_X_train, shap_X_test, shap_y_train, shap_y_test = train_test_split( shap_X, shap_y, test_size=0.20, random_state=42)
 
     # 4. Train Random Forest regression model
-    model = RandomForestRegressor(
+    shap_model = RandomForestRegressor(
         n_estimators=200,
         min_samples_leaf=2,
         random_state=42,
-        n_jobs=-1
+        n_jobs=1
     )
 
-    model.fit(X_train, y_train)
-    y_pred = model.predict(X_test)
+    shap_model.fit(shap_X_train, shap_y_train)
+    shap_y_pred = shap_model.predict(shap_X_test)
 
-    print("Test MAE:", mean_absolute_error(y_test, y_pred))
-    print("Test R²:", r2_score(y_test, y_pred))
+    print("SHAP demonstration (random row split), MAE:", mean_absolute_error(shap_y_test, shap_y_pred))
+    print("SHAP demonstration (random row split), R²:", r2_score(shap_y_test, shap_y_pred))
 
     # 5. Calculate SHAP values
     # Reference dataset for SHAP
-    background = X_train.sample( n=min(100, len(X_train)), random_state=42)
+    background = shap_X_train.sample( n=min(100, len(shap_X_train)), random_state=42)
 
     # Explain 60 test molecules
-    X_explain = X_test.iloc[:60]
+    X_explain = shap_X_test.iloc[:60]
 
-    explainer = shap.TreeExplainer( model, data=background, feature_perturbation="interventional")
+    explainer = shap.TreeExplainer( shap_model, data=background, feature_perturbation="interventional")
 
     shap_values = explainer(X_explain)
 
@@ -4387,7 +4396,7 @@ interpretation can be affected by correlated features and the choice of referenc
     plt.close()
 
     # 9. Verify the SHAP decomposition
-    prediction = model.predict(X_explain.iloc[[0]])[0]
+    prediction = shap_model.predict(X_explain.iloc[[0]])[0]
     reconstructed = ( shap_values.base_values[0] + shap_values.values[0].sum())
     print("\nPrediction:", prediction)
     print("Baseline + SHAP values:", reconstructed)
@@ -4395,7 +4404,7 @@ interpretation can be affected by correlated features and the choice of referenc
 
 #### Residual Analysis
 
-??? note "Example"
+??? note "Example using the predictions from Step 7"
 
     ```python
     residuals = ( y_test.to_numpy() - y_pred_test)
@@ -4404,8 +4413,8 @@ interpretation can be affected by correlated features and the choice of referenc
     plt.figure(figsize=(8, 6))
     plt.scatter(y_pred_test,residuals,alpha=0.5)
     plt.axhline(y=0,linestyle="--")
-    plt.xlabel("Predicted Solubility")
-    plt.ylabel("Residual")
+    plt.xlabel("Predicted log₁₀(S / 1 mol L⁻¹)")
+    plt.ylabel("Residual (log₁₀ units)")
     plt.title("Residual Plot")
     plt.tight_layout()
     plt.savefig("residual_plot.png",dpi=300,bbox_inches="tight")
@@ -4414,7 +4423,7 @@ interpretation can be affected by correlated features and the choice of referenc
     # Residual distribution
     plt.figure(figsize=(8, 6))
     plt.hist(residuals,bins=30)
-    plt.xlabel("Residual")
+    plt.xlabel("Residual (log₁₀ units)")
     plt.ylabel("Frequency")
     plt.title("Residual Distribution")
     plt.tight_layout()
@@ -4425,15 +4434,15 @@ interpretation can be affected by correlated features and the choice of referenc
 For nonlinear machine learning models, residuals are not required to follow a normal 
 distribution. The purpose of these plots is therefore primarily diagnostic: they help 
 identify systematic bias, heteroscedasticity, large errors, and unusual regions of 
-the prediction space.
+the prediction space. With the sign convention above, a positive residual means that the model underestimated solubility.
 
 ### Step 9: Model Persistence and Prediction of New Molecules
 
 Once the final model has been selected, it can be saved for later use.
 Because preprocessing and prediction are contained inside the same scikit-learn `Pipeline`, 
-the complete workflow can be saved as a single object. This is safer than saving the scaler 
-and estimator separately because the correct preprocessing is automatically applied 
-whenever predictions are made.
+the fitted scaler (if present) and estimator can be saved together. The SMILES-to-descriptor function
+is separate. Keep its code, feature definitions and library versions with the saved model so that
+new molecules receive the same descriptors in the same order.
 
 ??? note "Example"
 
@@ -4444,10 +4453,10 @@ whenever predictions are made.
 
     print("\nModel saved successfully.")
 
-    # Load the model
+    # Load only trusted joblib files. Loading an untrusted file can execute arbitrary code.
     loaded_model = joblib.load( "solubility_model.pkl")
 
-    # Predict solubility for a new molecule
+    # Demonstrate inference on ethanol. It may already occur in the dataset.
     new_smiles = "CCO"
 
     new_features = ( calculate_molecular_features( new_smiles))
@@ -4458,7 +4467,7 @@ whenever predictions are made.
 
     # Preserve the same feature columns
     # used during model training
-    new_X = pd.DataFrame([new_features],columns=X.columns)
+    new_X = pd.DataFrame([new_features]).loc[:, loaded_model.feature_names_in_]
 
     prediction = ( loaded_model.predict( new_X))
 
@@ -4487,8 +4496,8 @@ predicted_molar_solubility = (10 ** prediction[0])
 print("Predicted solubility:",predicted_molar_solubility,"mol/L")
 ```
 
-This final step demonstrates how a trained QSAR model can be used to 
-generate predictions for previously unseen molecular structures.
+This illustrates how to call a fitted QSPR model. Check the applicability domain and whether the compound
+was in the training data before treating a prediction as evidence of generalization.
 
 
 ## 8. Practical Example: The QM9 Dataset
@@ -4499,7 +4508,7 @@ This example predicts the energy of the highest occupied molecular orbital
 (HOMO) using Morgan-style fingerprints and a Random Forest. It provides a
 classical baseline; fingerprints do not explicitly describe 3D molecular geometry.
 
-??? note "Example"
+??? note "Advanced: QM9 with DeepChem (large download and substantial memory use)"
 
     ```python
     # Classical machine learning with QM9
@@ -4514,7 +4523,8 @@ classical baseline; fingerprints do not explicitly describe 3D molecular geometr
     from sklearn.ensemble import RandomForestRegressor
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-    # 1. Load QM9 dataset
+    # 1. Load QM9. Save the split indices or molecule IDs for reproducibility.
+    np.random.seed(42)  # A cached split can still be reused by DeepChem.
     tasks, datasets, transformers = dc.molnet.load_qm9(
         featurizer="ECFP", splitter="random",
         transformers=["normalization"]
@@ -4546,7 +4556,7 @@ classical baseline; fingerprints do not explicitly describe 3D molecular geometr
     print("Test shape:", X_test.shape)
 
     # 3. Train classical ML model
-    model = RandomForestRegressor( n_estimators=100, max_depth=None, random_state=42, n_jobs=-1)
+    model = RandomForestRegressor(n_estimators=50, max_depth=16, max_features="sqrt", random_state=42, n_jobs=1)
     model.fit(X_train, y_train)
 
     # 4. Validate model
@@ -4589,8 +4599,8 @@ Two points are worth keeping in mind when interpreting these results:
   standardizes `y`, so `dataset.y` is expressed in standard-deviation units rather than in
   Hartree. This does not affect $R^2$ (which is invariant under an affine rescaling of the
   target), but the reported MAE and RMSE are in normalized units, not physical energies.
-  To report errors in Hartree, undo the transformation on the predictions and true values
-  using the returned `transformers` before computing the metrics.
+  For HOMO energies in hartree, multiply each normalized MAE or RMSE by the training standard deviation
+  `transformers[0].y_stds[target_index]`. For absolute energies, also add the corresponding training mean after rescaling.
 
 - **Representation limits**: ECFP is a topological fingerprint that encodes connectivity but
   no 3D geometry or electronic structure. HOMO energies depend on both, so a fingerprint-based
@@ -4656,12 +4666,12 @@ Two points are worth keeping in mind when interpreting these results:
 - **QM9**: http://quantum-machine.org/datasets/
 - **Matbench**: https://matbench.materialsproject.org/
 
-### Papers
+### Books and Papers
 
 - "Molecular descriptors for chemoinformatics" - Todeschini & Consonni
 - "Machine learning for molecular and materials science" - Butler et al.,
   *Nature* **559**, 547–555 (2018)
-- "Deep Learning for Molecular Design" - Elton et al., 2019
+- "Deep learning for molecular design—a review of the state of the art" - Elton et al., 2019
 
 ### Tutorials
 
@@ -4670,4 +4680,3 @@ Two points are worth keeping in mind when interpreting these results:
 - DeepChem Tutorials  https://deepchem.io/
 - Daylight Theory Manual (SMILES reference) https://www.daylight.com/dayhtml/doc/theory/index.pdf 
 - Gaussian Processes playground https://infallible-thompson-49de36.netlify.app/
-

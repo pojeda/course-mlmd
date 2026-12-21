@@ -50,7 +50,7 @@ network activations, and transformations are typically represented using vectors
     # ||x|| = sqrt(Σ_i x_i²)
 
     # PyTorch version
-    norm_torch = torch.norm(x_torch)
+    norm_torch = torch.linalg.vector_norm(x_torch)
 
     # NumPy version
     norm_numpy = np.linalg.norm(x_numpy)
@@ -59,7 +59,7 @@ network activations, and transformations are typically represented using vectors
     print("NumPy vector norm:", norm_numpy)
     ```
 
-One can use NumPy for scientific computing and preprocessing; use PyTorch tensors 
+Use NumPy for scientific computing and preprocessing. PyTorch tensors are useful
 for GPU acceleration, automatic differentiation, and deep learning models.
 
 ### Matrix Multiplication Example
@@ -123,7 +123,7 @@ perform large numbers of numerical operations in parallel. GPUs are particularly
 involving matrix and tensor computations, such as the matrix multiplications, vector operations, and 
 convolutions commonly used in deep learning. Because thousands of GPU cores can execute arithmetic operations 
 simultaneously, tasks such as matrix-matrix multiplication can be performed much faster on a GPU than on a 
-traditional CPU.
+CPU for large matrices. For small inputs, transferring the data can take longer than the calculation.
 
 ??? note "Example"
 
@@ -142,7 +142,8 @@ traditional CPU.
     A_cpu = torch.randn(N, N, dtype=torch.float32)
     B_cpu = torch.randn(N, N, dtype=torch.float32)
 
-    # CPU Multiplication
+    # Warm up the CPU 
+    torch.matmul(A_cpu, B_cpu)
     print("\nPerforming matrix multiplication on CPU...")
     start_cpu = time.perf_counter()
     C_cpu = torch.matmul(A_cpu, B_cpu)
@@ -162,7 +163,7 @@ traditional CPU.
         B_gpu = B_cpu.to(device)
 
         # Warm-up run
-        _ = torch.matmul(A_gpu, B_gpu)
+        torch.matmul(A_gpu, B_gpu)
         torch.cuda.synchronize()
 
         print("Performing matrix multiplication on GPU...")
@@ -202,23 +203,23 @@ $$
 
 where:
 
-- $U$ is an orthogonal matrix containing the left singular vectors
-- $\Sigma$ is a diagonal matrix containing the singular values
-- $V^T$ contains the right singular vectors
+- $U\in\mathbb{R}^{m\times m}$ is orthogonal, with the left singular vectors as columns.
+- $\Sigma\in\mathbb{R}^{m\times n}$ has the singular values on its main diagonal and zeros elsewhere.
+- $V\in\mathbb{R}^{n\times n}$ is orthogonal, with the right singular vectors as columns.
 
 The singular values are always non-negative and are usually ordered from largest to smallest:
-$\sigma_1 \geq \sigma_2 \geq \cdots \geq \sigma_r \geq 0$,
-where $r$ is the rank of the matrix.
+$\sigma_1 \geq \sigma_2 \geq \cdots \geq \sigma_{\min(m,n)} \geq 0$,
+with exactly $r=\operatorname{rank}(A)$ positive singular values.
 
 #### Geometric Interpretation
 
 SVD can be interpreted as a sequence of geometric transformations:
 
-1. Rotation of the input space by $V^T$
-2. Scaling along orthogonal directions by $\Sigma$
-3. Rotation into the output space by $U$
+1. Rotate or reflect the input using $V^T$.
+2. Scale along orthogonal directions using $\Sigma$, dropping or adding coordinates as needed.
+3. Rotate or reflect the result using $U$.
 
-This decomposition reveals the most important directions of variation in the data.
+For a column-centered data matrix with samples in rows, the columns of $V$ are the principal directions of variation.
 
 #### Applications in Machine Learning
 
@@ -239,7 +240,7 @@ $$
 A_k = U_k \Sigma_k V_k^T
 $$
 
-where $k < r$.
+where $k < r$. Retain the first $k$ columns of $U$ and $V$ and the leading $k \times k$ block of $\Sigma$.
 
 This produces the best rank-$k$ approximation of the matrix in the least-squares sense.
 
@@ -291,7 +292,7 @@ This produces the best rank-$k$ approximation of the matrix in the least-squares
     print(VT_torch)
 
     # RECONSTRUCT ORIGINAL MATRIX
-    Sigma_numpy = np.zeros((3, 2))
+    Sigma_numpy = np.zeros_like(A_numpy)
     np.fill_diagonal(Sigma_numpy, S_numpy)
 
     A_reconstructed = U_numpy @ Sigma_numpy @ VT_numpy
@@ -300,14 +301,14 @@ This produces the best rank-$k$ approximation of the matrix in the least-squares
     print(A_reconstructed)
     ```
 
-SVD is a fundamental tool in deep learning, scientific computing, and data analysis because it provides 
-a compact and interpretable representation of matrices while preserving the most important information in the data.
+The two libraries may choose opposite signs for a pair of singular vectors without changing the product.
+Check the reconstruction with `np.allclose(A_reconstructed, A_numpy)`. How does the error change if you keep only the largest singular value?
 
 
 ## 2. Optimization
 
-Optimization is the process of finding model parameters that minimize a loss function. Most 
-machine learning algorithms rely on optimization techniques such as gradient descent.
+Optimization is the process of finding model parameters that minimize a loss function. Many
+machine learning algorithms use iterative methods such as gradient descent.
 
 
 ### Taylor Series and Local Approximations
@@ -322,7 +323,7 @@ through the Hessian matrix. Taylor expansions also underlie stability analysis
 and make precise what it means to approximate a loss function locally.
 
 Taylor series approximate a function locally around a point using derivatives.
-For a function $f(x)$ expanded around $x_0$:
+For a function $f$ that equals its Taylor series near $x_0$, we have
 
 $$
 f(x)
@@ -388,10 +389,10 @@ These approximations are fundamental in optimization algorithms used in machine 
 The goal is to iteratively update parameters:
 
 $$
-\theta_{new} = \theta_{old} - \eta \nabla L(\theta)
+\theta_{\mathrm{new}} = \theta_{\mathrm{old}} - \eta \nabla L(\theta_{\mathrm{old}})
 $$
 
-Where: $\theta$ are the model parameters, $\eta$ is the learning rate, and $L(\theta)$ is the loss function
+Here $\theta$ denotes the model parameters, $\eta>0$ is the learning rate, and $L$ is the loss function. A step that is too large can increase the loss.
 
 #### Example: Gradient Descent in PyTorch
 
@@ -420,7 +421,7 @@ Where: $\theta$ are the model parameters, $\eta$ is the learning rate, and $L(\t
         # Reset gradients
         x.grad.zero_()
 
-        print(f"Step {step}: x = {x.item():.4f}, loss = {loss.item():.4f}")
+        print(f"Step {step + 1}: x = {x.item():.4f}, loss = {(x.item() - 2)**2:.4f}")
     ```
 
 ### Chain Rule
@@ -438,7 +439,7 @@ $$
 then the derivative of $y$ with respect to $x$ is:
 
 $$
-\frac{dy}{dx}= \frac{dy}{dg} \frac{dg}{dx}
+\frac{dy}{dx}=f'(g(x))\,g'(x)
 $$
 
 The chain rule decomposes complex derivatives into products of simpler derivatives.
@@ -596,17 +597,17 @@ traversing this graph, either forward (forward-mode AD) or backward
 #### Forward and Reverse Mode Differentiation
 
 Forward-mode automatic differentiation propagates derivatives from inputs to
-outputs alongside the computation itself. Each forward pass computes the
-derivative with respect to one input, making it efficient when the number of
-inputs is small relative to the number of outputs, the cost scales with the
-number of inputs.
+outputs alongside the computation itself. One pass computes a directional
+derivative, for example along one input coordinate. Computing the full
+Jacobian this way takes one such pass per input coordinate, which is efficient
+when there are few inputs relative to the number of outputs.
 
 Reverse-mode automatic differentiation, by contrast, propagates derivatives
 backward from outputs to inputs. Each backward pass computes the derivative of
-one output with respect to all inputs simultaneously, so the cost scales with
-the number of outputs rather than the number of inputs. This makes reverse mode
+one scalar output with respect to all inputs. Computing the full Jacobian takes
+one such pass per output coordinate. This makes reverse mode
 particularly efficient when the output is a scalar, as is the case with loss
-functions in deep learning, regardless of how many parameters the model has.
+functions in deep learning. The cost of each pass still depends on the network.
 Backpropagation is the most well-known application of reverse-mode automatic
 differentiation.
 
@@ -616,10 +617,10 @@ A computational graph represents mathematical operations as nodes connected by e
 For example:
 
 $$
-y = x^2 + 3x
+y = x^2 + 3x + 1
 $$
 
-can be decomposed into elementary operations: Multiplication and Addition
+can be decomposed into multiplications and additions.
 The framework stores intermediate values and computes derivatives automatically.
 
 #### Example: Automatic Differentiation with PyTorch
@@ -700,7 +701,7 @@ $$
 p(x) = \frac{1}{ \sqrt{2\pi\sigma^2} } \exp \left( -\frac{ (x - \mu)^2 }{ 2\sigma^2 } \right)
 $$
 
-where: $\mu$ is the mean of the distribution, $\sigma^2$ is the variance, and $\sigma$ is the standard deviation
+Here $\mu$ is the mean, $\sigma^2$ is the variance, and $\sigma>0$ is the standard deviation.
 
 #### Properties of the Gaussian Distribution
 
@@ -751,7 +752,8 @@ $$
     x = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0])
 
     print("Mean:", torch.mean(x))
-    print("Standard deviation:", torch.std(x))
+    print("Sample standard deviation (n − 1):", torch.std(x, correction=1))
+    print("Population standard deviation (n):", torch.std(x, correction=0))
     ```
 
 ### Bayesian Inference
@@ -764,7 +766,7 @@ $$
 P(\theta \mid D)= \frac{P(D \mid \theta) P(\theta)}{P(D)}
 $$
 
-where: $P(\theta \mid D)$ is the posterior distribution, $P(D \mid \theta)$ is the likelihood, $P(\theta)$ is the prior distribution, and $P(D)$ is the evidence or marginal likelihood
+Here $P(\theta \mid D)$ is the posterior, $P(D \mid \theta)$ the likelihood, $P(\theta)$ the prior and $P(D)$ the evidence. For continuous variables, interpret these quantities as densities where appropriate.
 
 #### Interpretation
 
@@ -778,12 +780,12 @@ $$
 
 #### Advantages of Bayesian Methods
 
-Bayesian approaches treat model parameters as probability distributions rather
-than fixed values, which means predictions are inherently probabilistic. This
-enables uncertainty quantification and the incorporation of prior knowledge
-directly into the model. As a consequence, Bayesian methods tend to be more
-robust when data is limited, since the prior regularizes the solution in a
-principled way. These properties make Bayesian approaches especially valuable
+Bayesian methods describe uncertainty about model parameters using
+probability distributions. Averaging predictions over the posterior
+propagates parameter uncertainty into predictions. We can incorporate prior knowledge
+directly into the model. An informative prior can help when data are
+limited, but a poorly chosen prior can also bias the results.
+These properties make Bayesian approaches especially valuable
 in scientific machine learning and decision-making under uncertainty, where
 knowing how confident a model is matters as much as the prediction itself.
 
@@ -791,13 +793,13 @@ knowing how confident a model is matters as much as the prediction itself.
 
     **Coin Toss Inference**
 
-    Suppose we want to estimate the probability of obtaining heads in a coin toss. If:
+    Let $\theta$ be the probability of heads in independent tosses of the same coin.
 
-    - Prior belief: $P(\theta)$
-    - Observed data: number of heads and tails
+    - Prior belief: $\theta$ is uniform on $[0,1]$.
+    - Observed data: 7 heads and 3 tails.
 
-    then Bayesian inference computes the posterior probability distribution over $\theta$.
-    As more observations are collected, the posterior becomes more concentrated around the true probability.
+    The posterior density is proportional to $\theta^7(1-\theta)^3$, so the posterior is $\mathrm{Beta}(8,4)$.
+    The posterior mean is $8/(8+4)=2/3$. How would another ten tosses with the same counts change this estimate?
 
 #### Applications in Machine Learning
 
@@ -821,7 +823,7 @@ $$
 f(x) \sim \mathcal{GP}(m(x), k(x, x'))
 $$
 
-where:  $m(x)$ is the mean function and $k(x, x')$ is the covariance kernel function
+Here $m(x)$ is the mean function and $k(x, x')$ is the covariance kernel.
 
 A Gaussian Process assumes that any finite collection of function values follows a multivariate Gaussian distribution.
 
@@ -848,12 +850,12 @@ $$
 k(x, x')= \sigma^2 \exp \left( -\frac{ ||x - x'||^2 }{ 2l^2 } \right)
 $$
 
-where: $\sigma^2$ controls the variance and $l$ is the length scale
+Here $\sigma^2$ is the marginal variance and $l>0$ is the length scale.
 
 #### Intuition
 
-Gaussian Processes model smooth functions by assuming that nearby points have correlated outputs.
-Predictions include both: a mean estimate and a predictive uncertainty.
+With an RBF kernel, nearby points have strongly correlated function values and the sampled functions are smooth.
+Predictions include a mean estimate and an uncertainty that depends on the kernel and assumed noise.
 This makes Gaussian Processes particularly useful when uncertainty quantification is important.
 
 #### Gaussian Process Regression
@@ -878,13 +880,13 @@ Gaussian Processes provide:
 
 - Uncertainty estimates
 - Flexible nonlinear modeling
-- Strong performance with small datasets
+- Potentially good performance with small datasets when the kernel is appropriate
 - Interpretable probabilistic predictions
 
 #### Limitations
 
-Gaussian Processes scale poorly with dataset size because they require inversion of the covariance matrix:
-$\mathcal{O}(n^3)$ where $n$ is the number of training samples.
+Exact GP regression usually factors a dense covariance matrix. The time cost is
+$\mathcal{O}(n^3)$ and the storage cost is $\mathcal{O}(n^2)$ for $n$ training samples.
 
 #### Applications in Machine Learning
 
@@ -900,7 +902,7 @@ Gaussian Processes are commonly used in:
 
 #### Example: Gaussian Process Regression in Python
 
-??? note "Example"
+??? note "Advanced: fitting a Gaussian process and plotting uncertainty"
 
     ```python
     import numpy as np
@@ -944,7 +946,7 @@ Gaussian Processes are commonly used in:
     ```
 
 This example demonstrates how Gaussian Processes provide both predictions and 
-uncertainty estimates, which is one of their main advantages over standard regression methods.
+pointwise uncertainty estimates. Here the band spans two posterior standard deviations on either side of the mean for a nearly noise-free function.
 
 
 ## 4. Information Theory
@@ -961,8 +963,8 @@ $$
 H(X) = -\sum_i p(x_i) \log p(x_i)
 $$
 
-A uniform distribution maximizes entropy, while a deterministic outcome reduces
-it to zero.
+For a fixed finite set of outcomes, the uniform distribution maximizes entropy. A deterministic outcome has
+zero entropy. Take $0\log 0=0$. Base-2 logarithms give bits and natural logarithms give nats.
 
 ### Example: Entropy Calculation
 
@@ -974,9 +976,9 @@ it to zero.
     # Probability distribution
     p = torch.tensor([0.1, 0.3, 0.6])
 
-    entropy = -torch.sum(p * torch.log2(p))
+    entropy = torch.special.entr(p).sum() / torch.log(torch.tensor(2.0))  # Handles p = 0
 
-    print("Entropy:", entropy.item())
+    print("Entropy (bits):", entropy.item())
     ```
 
 ### Cross-Entropy Loss Example
@@ -988,8 +990,8 @@ $$
 L = -\log\left(\frac{e^{z_y}}{\sum_j e^{z_j}}\right).
 $$
 
-PyTorch's `nn.CrossEntropyLoss()` combines the softmax operation with the negative log-likelihood loss in a 
-numerically stable way.
+For class indices, PyTorch's `nn.CrossEntropyLoss()` applies log-softmax and negative log-likelihood to raw logits in a
+numerically stable way. It uses natural logarithms, so the loss is in nats.
 
 ??? note "Example"
 
@@ -1083,14 +1085,14 @@ These features could represent:
 
 * atom types,
 * charges,
-* molecular descriptors,
+* local atomic descriptors,
 * or learned embeddings.
 
 
 ### Aggregate neighbor information
 
 ```python
-# Matrix multiplication:
+# Run the adjacency and node_features examples above first.
 # adjacency × node_features
 
 aggregated_features = torch.matmul( adjacency, node_features)
@@ -1099,22 +1101,22 @@ print("\nAggregated neighbor features:")
 print(aggregated_features)
 ```
 
-The aggregation collects information from neighboring nodes.
+This multiplication sums the feature vectors of each node’s neighbors. For node 0, the result is [1, 2].
 For example:
 
 * Node 0 receives information from Nodes 1 and 2,
 * Node 1 receives information from Nodes 0 and 2,
-* etc.
+* Node 2 receives information from Nodes 0 and 1.
 
 ## 6. Dimensionality Reduction
 
 Many scientific datasets contain high-dimensional data that can be difficult to
 visualize or analyze directly. Dimensionality reduction techniques address this
 by projecting data into lower-dimensional spaces while preserving important
-structure. Principal Component Analysis (PCA) is the most classical approach,
-finding the directions of maximum variance in the data and projecting onto them.
-The result is a latent space: a lower-dimensional representation that captures
-the essential structure of the original data.
+structure. Principal component analysis (PCA) centers each feature before
+projecting the data onto orthogonal directions ordered from highest to lowest variance.
+The first few components preserve as much variance as possible for an orthogonal projection of that size.
+A low-variance direction may still be important for predicting a chemical property.
 
 Dimensionality reduction has two main practical uses in machine learning. The
 first is data visualization: projecting high-dimensional data into two or three
@@ -1123,7 +1125,7 @@ directly. The second is feature compression, where a lower-dimensional
 representation reduces computational cost and can improve generalization by
 removing noise and redundant information.
 
-### Example: PCA with PyTorch and scikit-learn
+### Example: PCA with NumPy and scikit-learn
 
 ??? note "Example"
 
@@ -1149,7 +1151,7 @@ removing noise and redundant information.
         [2, 4, 2, 0],   # CH3COOH
         [1, 5, 0, 1],   # CH3NH2
         [2, 7, 0, 1],   # C2H5NH2
-        [1, 3, 0, 1],   # HCN-like composition
+        [1, 1, 0, 1],   # HCN
     ], dtype=float)
 
     molecule_names = [
@@ -1162,10 +1164,10 @@ removing noise and redundant information.
         "CH3COOH",
         "CH3NH2",
         "C2H5NH2",
-        "CHN"
+        "HCN"
     ]
 
-    # Apply PCA
+    # PCA centers these counts but does not scale them. Which atom count varies most?
     pca = PCA(n_components=2)
     X_reduced = pca.fit_transform(X)
 
@@ -1192,12 +1194,12 @@ removing noise and redundant information.
 
 ## 7. Symmetries
 
-Machine learning models can benefit from symmetries of the physical model. One way to encode symmetries is by using **Equivariances**. 
-An **equivariant function** transforms its output in the same way that the input is transformed. For a symmetry operation (g), 
-represented by (D(g)), an equivariant function satisfies
+A model can encode physical symmetries by specifying how its outputs should change when the inputs are transformed.
+An **equivariant function** respects the transformation laws of the inputs and outputs. For a symmetry operation $g$
+with input and output representations $D_{\mathrm{in}}(g)$ and $D_{\mathrm{out}}(g)$, this means
 
 $$
-f(D(g)\mathbf{x}, w)= D(g)f(\mathbf{x}, w),
+f(D_{\mathrm{in}}(g)\mathbf{x}, w)= D_{\mathrm{out}}(g)f(\mathbf{x}, w),
 $$
 
 where $\mathbf{x}$ is the input and $w$ represents model parameters that remain unchanged under the transformation.
@@ -1344,7 +1346,7 @@ where $\mathbf{x}$ is the input and $w$ represents model parameters that remain 
     This shows equivariance: rotating the input and then applying the function gives the same result as 
     applying the function first and then rotating the output.
 
-In molecular machine learning, this property is especially important for vector quantities such as forces. 
+Consider an isolated molecule with coordinates stored as columns. Let $R$ be a rotation applied to every atom.
 If a molecule is rotated, the predicted force vectors should rotate in the same way:
 
 $$
@@ -1361,7 +1363,7 @@ Thus, molecular energies are typically **rotation-invariant**, while molecular f
 
 ## 8. Integrated Neural Network Example
 
-The following example combines several concepts introduced during the course.
+This example illustrates training on synthetic data. To assess generalization, we would also need held-out data (Day 2).
 A neural network transforms an input through a sequence of linear layers and
 non-linear activation functions (here a ReLU) to produce predictions. The
 quality of those predictions is measured by a loss function, in this case
@@ -1379,6 +1381,7 @@ mechanism behind learning in deep neural networks.
     import torch.optim as optim
 
     # Generate synthetic dataset
+    torch.manual_seed(42)
     X = torch.randn(200, 5)
 
     y = (X.sum(dim=1) > 0).long()
@@ -1412,9 +1415,10 @@ This module of the course introduced the core mathematical concepts underlying m
 - Information theory for measuring information and learning
 - Graph theory for relational data
 - Dimensionality reduction for visualization and feature compression
+- Invariant energies and equivariant forces under rotations
 
 
 ## Resources and Further Reading
 
-* Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong; Mathematics for Machine Learning,
+* Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong, *Mathematics for Machine Learning*,
 Cambridge University Press, 2020.
