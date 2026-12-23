@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="Material for the course ML/MD" /><link rel="canonical" href="https://pojeda.github.io/course-mlmd/" />
+      <link rel="shortcut icon" href="img/favicon.ico" />
+    <title>ML/MD course</title>
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="assets/_markdown_exec_pyodide.css" rel="stylesheet" />
+        <link href="assets/_markdown_exec_ansi.css" rel="stylesheet" />
+        <link href="assets/_mkdocstrings.css" rel="stylesheet" />
+        <link href="css/extra.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Home";
+        var mkdocs_page_input_path = "index.md";
+        var mkdocs_page_url = "/course-mlmd/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".">
+          <img src="images/hpc2n-mlmm.png" class="logo" alt="Logo"/>
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="./search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">Home</a>
+    <ul class="current">
+    </ul>
+                </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 1 (I)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day1/">Mathematics for Machine Learning</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 1 (II)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day2/">Machine Learning Concepts</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 1 (III)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day3/">ML for Molecular Systems</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 2 (I)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day4/">Neural Networks</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 2 (II)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day5/">Generative Models</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="day6/">MLPs</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Module 2 (III)</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="day7/">AI Policies</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href=".">ML/MD course</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Home</li>
+    <li class="wy-breadcrumbs-aside">
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h2 id="course-overview">Course Overview<a class="headerlink" href="#course-overview" title="Anchor link to this section for reference">&para;</a></h2>
+<p>Welcome to the Machine Learning and Deep Learning for Biomolecular Systems and Materials Science course. This 
+course introduces machine learning (ML) for chemical engineering, with applications in molecular design,
+property prediction, molecular structure prediction, and materials discovery.</p>
+<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section for reference">&para;</a></h2>
+<p>You will need basic Python skills and, for the HPC2N exercises, access to a compute project. You can run
+a Python script with <code>python script.py</code> in a terminal on an allocated compute node. Reserve login nodes
+for tasks such as editing files and submitting jobs.</p>
+<p>Jupyter notebooks let you edit code, run it and inspect results in the same window. To use Jupyter
+on Kebnekaise, log in to the <a href="https://portal.hpc2n.umu.se/" target="_blank">HPC2N Portal</a>
+using your HPC2N credentials. Under Interactive Apps, choose
+<a href="https://docs.hpc2n.umu.se/tutorials/connections/#interactive__apps__-__jupyter__notebook" target="_blank">Jupyter Notebook</a> 
+and select your project and run time. You can select <code>any GPU</code>.</p>
+<p>Once the job starts, connect to Jupyter to open a terminal or create a notebook.</p>
+<h3 id="set-up-python-for-the-course">Set up Python for the course<a class="headerlink" href="#set-up-python-for-the-course" title="Anchor link to this section for reference">&para;</a></h3>
+<details class="info">
+<summary>Setup All Days</summary>
+<p>Install the packages <strong>once</strong>. If you already have the <code>mlcourse</code> environment, skip to <strong>Using the 
+environment in later sessions</strong>.</p>
+<h4 id="1-prepare-the-terminal">1. Prepare the terminal<a class="headerlink" href="#1-prepare-the-terminal" title="Anchor link to this section for reference">&para;</a></h4>
+<p>In JupyterLab, open <strong>File → New → Terminal</strong>. Use <code>cd</code> to go to your own course directory on project 
+storage. Run the Bash commands in steps 1–4 in the same terminal, one block at a time. Lines starting 
+with <code>#</code> are comments. If a command fails, stop and check its message before continuing.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Check your working directory</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">pwd</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Load the course software</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>ml<span class="w"> </span>GCCcore/13.2.0<span class="w"> </span>Python/3.11.5<span class="w"> </span>JupyterLab/4.2.0<span class="w"> </span>CUDA/12.6.0
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>python<span class="w"> </span>--version
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># Keep Python packages from other environments out of the course environment</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="nb">unset</span><span class="w"> </span>PYTHONPATH<span class="w"> </span>PYTHONHOME<span class="w"> </span>EBPYTHONPREFIXES<span class="w"> </span>PYTHONUSERBASE
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="nb">unset</span><span class="w"> </span>PIP_TARGET<span class="w"> </span>PIP_PREFIX
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONNOUSERSITE</span><span class="o">=</span><span class="m">1</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="c1"># Install packages in the active environment and skip the download cache</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PIP_USER</span><span class="o">=</span><span class="m">0</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PIP_NO_CACHE_DIR</span><span class="o">=</span><span class="m">1</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="c1"># Give pip space to unpack the large CUDA packages</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TMPDIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/.mlcourse-tmp"</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span><span class="m">700</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TMPDIR</span><span class="s2">"</span>
+</span></code></pre></div>
+<p>Check that Python reports <code>3.11.5</code>. The command <code>unset</code> removes a setting from this terminal. The command 
+<code>export</code> passes a setting to programs you start here.</p>
+<ul>
+<li><code>PYTHONNOUSERSITE=1</code> keeps packages from your personal Python package directory out of the course environment.</li>
+<li><code>PIP_USER=0</code> and <code>PIP_NO_CACHE_DIR=1</code> apply the pip options <code>--no-user</code> and <code>--no-cache-dir</code> to every installation in this terminal.</li>
+<li><code>TMPDIR</code> tells pip where to unpack files. <code>$PWD</code> is the directory printed by <code>pwd</code>. Using project storage helps avoid running out of space in <code>/scratch</code>.</li>
+</ul>
+<h4 id="2-create-and-activate-the-virtual-environment">2. Create and activate the virtual environment<a class="headerlink" href="#2-create-and-activate-the-virtual-environment" title="Anchor link to this section for reference">&para;</a></h4>
+<p>A virtual environment keeps the course packages in their own directory. The first command creates it. 
+The second selects it for this terminal.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>mlcourse
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">source</span><span class="w"> </span>mlcourse/bin/activate
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>python
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>--version
+</span></code></pre></div>
+<p>Before installing anything, check that the Python path ends in <code>mlcourse/bin/python</code> and that 
+the pip path contains <code>mlcourse/lib/python3.11</code>.</p>
+<h4 id="3-install-the-course-packages">3. Install the course packages<a class="headerlink" href="#3-install-the-course-packages" title="Anchor link to this section for reference">&para;</a></h4>
+<p><code>python -m pip</code> runs the package installer belonging to the Python you just selected. The symbol 
+<code>==</code> requests a specific version. Copy the commands in order.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Installation tools and Jupyter support</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip<span class="w"> </span>wheel
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>ipykernel
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>attrs<span class="w"> </span>idna<span class="w"> </span>threadpoolctl<span class="w"> </span>lxml<span class="w"> </span>requests
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># General scientific computing</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">numpy</span><span class="o">==</span><span class="m">2</span>.4.6<span class="w"> </span>scipy<span class="w"> </span><span class="nv">pandas</span><span class="o">==</span><span class="m">2</span>.3.3<span class="w"> </span>matplotlib
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>scikit-learn<span class="o">==</span><span class="m">1</span>.9.1<span class="w"> </span>scikit-optimize<span class="w"> </span>joblib
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1"># Chemical and molecular representations</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">rdkit</span><span class="o">==</span><span class="m">2026</span>.9.3<span class="w"> </span>selfies<span class="w"> </span>ase<span class="w"> </span>networkx<span class="w"> </span>biopython
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="c1"># Chemical databases</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>pubchempy<span class="w"> </span>chembl_webresource_client
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="c1"># Materials science</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>pymatgen<span class="w"> </span>matminer
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="c1"># Deep learning</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>filelock<span class="w"> </span><span class="s1">'typing-extensions&gt;=4.10'</span><span class="w"> </span><span class="s1">'sympy&gt;=1.13.3'</span><span class="w"> </span>jinja2<span class="w"> </span>fsspec
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">torch</span><span class="o">==</span><span class="m">2</span>.9.1+cu126<span class="w"> </span><span class="nv">torchvision</span><span class="o">==</span><span class="m">0</span>.24.1+cu126<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu126
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="c1"># Visualization and interpretability</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>tensorboard<span class="w"> </span><span class="nv">shap</span><span class="o">==</span><span class="m">0</span>.49.1
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="c1"># Check package dependencies</span>
+</span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>check
+</span></code></pre></div>
+<p>Look for <code>No broken requirements found.</code> The <code>+cu126</code> packages provide PyTorch and Torchvision for 
+CUDA 12.6. The optional Day 3 QM9 exercise requires a separate DeepChem installation.</p>
+<h4 id="4-register-the-jupyter-kernel">4. Register the Jupyter kernel<a class="headerlink" href="#4-register-the-jupyter-kernel" title="Anchor link to this section for reference">&para;</a></h4>
+<p>A kernel is the program that runs the Python code in your notebook. Run this command <strong>once</strong> in the 
+terminal. Copy all three lines together. Each backslash continues the command on the next line.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>ipykernel<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>--name<span class="w"> </span>mlcourse-cu126<span class="w"> </span>--display-name<span class="w"> </span><span class="s2">"ML course (CUDA 12.6)"</span><span class="w"> </span>--env<span class="w"> </span>PYTHONPATH<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>PYTHONHOME<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>EBPYTHONPREFIXES<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>PYTHONNOUSERSITE<span class="w"> </span><span class="m">1</span>
+</span></code></pre></div>
+<p>Here <code>--user</code> registers the kernel for your account. The packages stay in <code>mlcourse</code>. The <code>--env</code> 
+options keep the notebook&rsquo;s Python settings consistent with the terminal.</p>
+<h4 id="5-test-the-installation-in-a-notebook">5. Test the installation in a notebook<a class="headerlink" href="#5-test-the-installation-in-a-notebook" title="Anchor link to this section for reference">&para;</a></h4>
+<p>Open a notebook and choose <strong>Kernel → Change Kernel → ML course (CUDA 12.6)</strong>. Run the following Python 
+code in a <strong>notebook cell</strong> using <strong>Shift+Enter</strong>.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">rdkit</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">shap</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torchvision</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Python executable:"</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">)</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Python version:"</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">version</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"NumPy:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Pandas:"</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Scikit-learn:"</span><span class="p">,</span> <span class="n">sklearn</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"RDKit:"</span><span class="p">,</span> <span class="n">rdkit</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"SHAP:"</span><span class="p">,</span> <span class="n">shap</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"PyTorch:"</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Torchvision:"</span><span class="p">,</span> <span class="n">torchvision</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"CUDA version:"</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">version</span><span class="o">.</span><span class="n">cuda</span><span class="p">)</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"GPU available:"</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">())</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"GPU:"</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_name</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>    <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">1000</span><span class="p">,</span> <span class="mi">1000</span><span class="p">),</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>    <span class="n">y</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">x</span>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Calculation device:"</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Result shape:"</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"First entry:"</span><span class="p">,</span> <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="k">else</span><span class="p">:</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"GPU test skipped. Check your GPU allocation and selected kernel."</span><span class="p">)</span>
+</span></code></pre></div>
+<p>The Python path should end in <code>mlcourse/bin/python</code>. On an L40S, the last lines should look like this.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>CUDA version: 12.6
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>GPU available: True
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>GPU: NVIDIA L40S
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>Calculation device: cuda:0
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>Result shape: torch.Size([1000, 1000])
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>First entry: 1000.0
+</span></code></pre></div>
+<p>The <code>@</code> operator multiplies the matrices. Each entry is a dot product of two vectors of 1,000 ones, so 
+its value is 1,000. If you see <code>GPU available: False</code> in a CPU session, you can still do the CPU exercises. Start a GPU session for this test.</p>
+<h4 id="using-the-environment-in-later-sessions">Using the environment in later sessions<a class="headerlink" href="#using-the-environment-in-later-sessions" title="Anchor link to this section for reference">&para;</a></h4>
+<p><strong>In JupyterLab</strong>, select <strong>ML course (CUDA 12.6)</strong>. You can start working immediately.</p>
+<p><strong>In a new terminal</strong>, return to the directory containing <code>mlcourse</code> and run the following commands.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ml<span class="w"> </span>GCCcore/13.2.0<span class="w"> </span>Python/3.11.5<span class="w"> </span>JupyterLab/4.2.0<span class="w"> </span>CUDA/12.6.0
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nb">unset</span><span class="w"> </span>PYTHONPATH<span class="w"> </span>PYTHONHOME<span class="w"> </span>EBPYTHONPREFIXES<span class="w"> </span>PYTHONUSERBASE
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONNOUSERSITE</span><span class="o">=</span><span class="m">1</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nb">source</span><span class="w"> </span>mlcourse/bin/activate
+</span></code></pre></div>
+<p>When you finish, type <code>deactivate</code> in the terminal. This leaves your installed packages in place for the next session.</p>
+</details>
+<details class="info">
+<summary>Day 3. Setup QM9 exercise</summary>
+<p>Use <strong>ML course (CUDA 12.6)</strong> for the main course. Only the advanced QM9 example in Section 8 imports DeepChem. It uses 
+molecular fingerprints and a scikit-learn Random Forest, so a CPU allocation is sufficient. Allow enough memory and 
+project storage for the full dataset.</p>
+<h2 id="1-create-a-separate-environment-once">1. Create a separate environment once<a class="headerlink" href="#1-create-a-separate-environment-once" title="Anchor link to this section for reference">&para;</a></h2>
+<p>Open a <strong>fresh JupyterLab terminal</strong> in your own course directory. Run each block in order. If a command fails, stop and 
+check its message. Keep the existing <code>mlcourse</code> folder unchanged.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ml<span class="w"> </span>GCCcore/13.2.0<span class="w"> </span>Python/3.11.5<span class="w"> </span>JupyterLab/4.2.0<span class="w"> </span>CUDA/12.6.0
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nb">unset</span><span class="w"> </span>PYTHONPATH<span class="w"> </span>PYTHONHOME<span class="w"> </span>EBPYTHONPREFIXES<span class="w"> </span>PYTHONUSERBASE
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nb">unset</span><span class="w"> </span>PIP_TARGET<span class="w"> </span>PIP_PREFIX
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONNOUSERSITE</span><span class="o">=</span><span class="m">1</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PIP_USER</span><span class="o">=</span><span class="m">0</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PIP_NO_CACHE_DIR</span><span class="o">=</span><span class="m">1</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TMPDIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/.qm9-tmp"</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">DEEPCHEM_DATA_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/qm9-data-20260821"</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span><span class="m">700</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TMPDIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$DEEPCHEM_DATA_DIR</span><span class="s2">"</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>mlcourse-qm9
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="nb">source</span><span class="w"> </span>mlcourse-qm9/bin/activate
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>python
+</span></code></pre></div>
+<p>Check that the path ends in <code>mlcourse-qm9/bin/python</code>. Only then install the packages. The last command checks the installed dependencies.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip<span class="w"> </span>wheel
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>ipykernel<span class="w"> </span><span class="nv">numpy</span><span class="o">==</span><span class="m">1</span>.26.4<span class="w"> </span><span class="nv">pandas</span><span class="o">==</span><span class="m">2</span>.3.3<span class="w"> </span>scikit-learn<span class="o">==</span><span class="m">1</span>.9.1<span class="w"> </span><span class="nv">rdkit</span><span class="o">==</span><span class="m">2026</span>.9.3<span class="w"> </span><span class="nv">deepchem</span><span class="o">==</span><span class="m">2</span>.8.1.dev20260821122258
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>check
+</span></code></pre></div>
+<p>After <code>No broken requirements found.</code>, register a new kernel. Copy all four lines as one command.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>-m<span class="w"> </span>ipykernel<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>--name<span class="w"> </span>mlcourse-qm9<span class="w"> </span>--display-name<span class="w"> </span><span class="s2">"ML course (QM9)"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">    </span>--env<span class="w"> </span>PYTHONPATH<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>PYTHONHOME<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>EBPYTHONPREFIXES<span class="w"> </span><span class="s2">""</span><span class="w"> </span>--env<span class="w"> </span>PYTHONNOUSERSITE<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span>--env<span class="w"> </span>DEEPCHEM_DATA_DIR<span class="w"> </span><span class="s2">"</span><span class="nv">$DEEPCHEM_DATA_DIR</span><span class="s2">"</span><span class="w"> </span>--env<span class="w"> </span>TMPDIR<span class="w"> </span><span class="s2">"</span><span class="nv">$TMPDIR</span><span class="s2">"</span>
+</span></code></pre></div>
+<p>Keep both directories in place. The kernel uses their full paths each time it starts. Use a fresh data directory for 
+the first run with this version. Old processed data may contain incorrect labels.</p>
+<h2 id="2-check-the-loader-before-downloading-qm9">2. Check the loader before downloading QM9<a class="headerlink" href="#2-check-the-loader-before-downloading-qm9" title="Anchor link to this section for reference">&para;</a></h2>
+<p>Open a <strong>new notebook</strong> and select <strong>ML course (QM9)</strong>. Run this cell. It uses five small molecules with artificial 
+row numbers to check whether their labels stay in order as DeepChem reads the files in batches of two. It does not download QM9.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">deepchem</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dc</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomForestRegressor</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Python"</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">)</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"DeepChem"</span><span class="p">,</span> <span class="n">dc</span><span class="o">.</span><span class="n">__version__</span><span class="p">,</span> <span class="s2">"NumPy"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="n">smiles</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"CC"</span><span class="p">,</span> <span class="s2">"CCC"</span><span class="p">,</span> <span class="s2">"CCO"</span><span class="p">,</span> <span class="s2">"CCN"</span><span class="p">,</span> <span class="s2">"CCCl"</span><span class="p">]</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">folder</span><span class="p">:</span>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="n">sdf</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"check.sdf"</span>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>    <span class="k">with</span> <span class="n">Chem</span><span class="o">.</span><span class="n">SDWriter</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sdf</span><span class="p">))</span> <span class="k">as</span> <span class="n">writer</span><span class="p">:</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a>        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">smiles</span><span class="p">:</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>            <span class="n">writer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">Chem</span><span class="o">.</span><span class="n">MolFromSmiles</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>    <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"row_label"</span><span class="p">:</span> <span class="n">labels</span><span class="p">})</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sdf</span><span class="p">)</span> <span class="o">+</span> <span class="s2">".csv"</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="__span-10-21"><a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>    <span class="n">fp</span> <span class="o">=</span> <span class="n">dc</span><span class="o">.</span><span class="n">feat</span><span class="o">.</span><span class="n">CircularFingerprint</span><span class="p">(</span><span class="n">radius</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">1024</span><span class="p">)</span>
+</span><span id="__span-10-22"><a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>    <span class="n">loader</span> <span class="o">=</span> <span class="n">dc</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">SDFLoader</span><span class="p">(</span><span class="n">tasks</span><span class="o">=</span><span class="p">[</span><span class="s2">"row_label"</span><span class="p">],</span> <span class="n">featurizer</span><span class="o">=</span><span class="n">fp</span><span class="p">,</span> <span class="n">sanitize</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-10-23"><a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>    <span class="n">data</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">create_dataset</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sdf</span><span class="p">),</span> <span class="n">data_dir</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"features"</span><span class="p">),</span> <span class="n">shard_size</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+</span><span id="__span-10-24"><a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_array_equal</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">ids</span><span class="p">,</span> <span class="n">smiles</span><span class="p">)</span>
+</span><span id="__span-10-25"><a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a>    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_array_equal</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">y</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">labels</span><span class="p">)</span>
+</span><span id="__span-10-26"><a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a>    <span class="k">assert</span> <span class="n">data</span><span class="o">.</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1024</span><span class="p">)</span>
+</span><span id="__span-10-27"><a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a>    <span class="n">RandomForestRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">y</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+</span><span id="__span-10-28"><a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a>
+</span><span id="__span-10-29"><a id="__codelineno-10-29" name="__codelineno-10-29" href="#__codelineno-10-29"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"Passed. All five molecules kept their correct labels."</span><span class="p">)</span>
+</span></code></pre></div>
+<p>If the test fails, stop before training. This checks label order and basic package compatibility. The numbers 1 
+to 5 are test labels and have no chemical meaning.</p>
+</details>
+<h2 id="course-schedule">Course Schedule<a class="headerlink" href="#course-schedule" title="Anchor link to this section for reference">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Date/Time</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monday, 18 Jan., 14:00–16:00</td>
+<td>Module 1 (I), first part</td>
+</tr>
+<tr>
+<td>Tuesday, 19 Jan., 13:00–15:00</td>
+<td>Module 1 (I), second part</td>
+</tr>
+<tr>
+<td>Monday, 25 Jan., 14:00–16:00</td>
+<td>Module 1 (II), first part</td>
+</tr>
+<tr>
+<td>Tuesday, 26 Jan., 13:00–15:00</td>
+<td>Module 1 (II), second part</td>
+</tr>
+<tr>
+<td>Monday, 1 Feb., 14:00–16:00</td>
+<td>Module 1 (III), first part</td>
+</tr>
+<tr>
+<td>Tuesday, 2 Feb., 13:00–15:00</td>
+<td>Module 1 (III), second part</td>
+</tr>
+<tr>
+<td>Thursday, 4 Feb., 13:00–15:00</td>
+<td>Module 2 (I), first part</td>
+</tr>
+<tr>
+<td>Friday, 5 Feb., 13:00–15:00</td>
+<td>Module 2 (I), second part</td>
+</tr>
+<tr>
+<td>Monday, 15 Feb., 14:00–16:00</td>
+<td>Module 2 (II), first part</td>
+</tr>
+<tr>
+<td>Tuesday, 16 Feb., 13:00–15:00</td>
+<td>Module 2 (II), second part</td>
+</tr>
+<tr>
+<td>Thursday, 18 Feb., 13:00–15:00</td>
+<td>Module 2 (III)</td>
+</tr>
+</tbody>
+</table>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="day1/" class="btn btn-neutral float-right" title="Mathematics for Machine Learning">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+    
+    
+      <span><a href="day1/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = ".";</script>
+    <script src="js/theme_extra.js"></script>
+    <script src="js/theme.js"></script>
+      <script src="assets/_markdown_exec_pyodide.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script src="search/main.js"></script>
+      <script src="js/open_in_new_tab.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>
+
+<!--
+MkDocs version : 1.6.0
+Build Date UTC : 2026-12-23 09:16:58.512887+00:00
+-->
