@@ -67,116 +67,210 @@ python -m pip --version
 
 Before installing anything, check that the Python path ends in `mlcourse/bin/python` and that the pip path contains `mlcourse/lib/python3.11`.
 
-#### 3. Install the course packages
 
-`python -m pip` runs the package installer belonging to the Python you just selected. The symbol `==` requests a specific version. Copy the commands in order.
+??? info "Setup All Days"
 
-```bash
-# Installation tools and Jupyter support
-python -m pip install --upgrade pip wheel
-python -m pip install ipykernel
-python -m pip install attrs idna threadpoolctl lxml requests
+    `python -m pip` runs the package installer belonging to the Python you just selected. The symbol 
+    `==` requests a specific version. Copy the commands in order.
 
-# General scientific computing
-python -m pip install numpy==2.4.6 scipy pandas==2.3.3 matplotlib
-python -m pip install scikit-learn==1.9.1 scikit-optimize joblib
+    ```bash
+    # Installation tools and Jupyter support
+    python -m pip install --upgrade pip wheel
+    python -m pip install ipykernel
+    python -m pip install attrs idna threadpoolctl lxml requests
 
-# Chemical and molecular representations
-python -m pip install rdkit==2026.9.3 selfies ase networkx biopython
+    # General scientific computing
+    python -m pip install numpy==2.4.6 scipy pandas==2.3.3 matplotlib
+    python -m pip install scikit-learn==1.9.1 scikit-optimize joblib
 
-# Chemical databases
-python -m pip install pubchempy chembl_webresource_client
+    # Chemical and molecular representations
+    python -m pip install rdkit==2026.9.3 selfies ase networkx biopython
 
-# Materials science
-python -m pip install pymatgen matminer
+    # Chemical databases
+    python -m pip install pubchempy chembl_webresource_client
 
-# Deep learning
-python -m pip install filelock 'typing-extensions>=4.10' 'sympy>=1.13.3' jinja2 fsspec
-python -m pip install torch==2.9.1+cu126 torchvision==0.24.1+cu126 --index-url https://download.pytorch.org/whl/cu126
+    # Materials science
+    python -m pip install pymatgen matminer
 
-# Visualization and interpretability
-python -m pip install tensorboard shap==0.49.1
+    # Deep learning
+    python -m pip install filelock 'typing-extensions>=4.10' 'sympy>=1.13.3' jinja2 fsspec
+    python -m pip install torch==2.9.1+cu126 torchvision==0.24.1+cu126 --index-url https://download.pytorch.org/whl/cu126
 
-# Check package dependencies
-python -m pip check
-```
+    # Visualization and interpretability
+    python -m pip install tensorboard shap==0.49.1
 
-Look for `No broken requirements found.` The `+cu126` packages provide PyTorch and Torchvision for CUDA 12.6. The optional Day 3 QM9 exercise requires a separate DeepChem installation.
+    # Check package dependencies
+    python -m pip check
+    ```
 
-#### 4. Register the Jupyter kernel
+    Look for `No broken requirements found.` The `+cu126` packages provide PyTorch and Torchvision for 
+    CUDA 12.6. The optional Day 3 QM9 exercise requires a separate DeepChem installation.
 
-A kernel is the program that runs the Python code in your notebook. Run this command **once** in the terminal. Copy all three lines together. Each backslash continues the command on the next line.
+    #### 4. Register the Jupyter kernel
 
-```bash
-python -m ipykernel install --user --name mlcourse-cu126 --display-name "ML course (CUDA 12.6)" --env PYTHONPATH "" --env PYTHONHOME "" --env EBPYTHONPREFIXES "" --env PYTHONNOUSERSITE 1
-```
+    A kernel is the program that runs the Python code in your notebook. Run this command **once** in the 
+    terminal. Copy all three lines together. Each backslash continues the command on the next line.
 
-Here `--user` registers the kernel for your account. The packages stay in `mlcourse`. The `--env` options keep the notebook's Python settings consistent with the terminal.
+    ```bash
+    python -m ipykernel install --user --name mlcourse-cu126 --display-name "ML course (CUDA 12.6)" --env PYTHONPATH "" --env PYTHONHOME "" --env EBPYTHONPREFIXES "" --env PYTHONNOUSERSITE 1
+    ```
 
-#### 5. Test the installation in a notebook
+    Here `--user` registers the kernel for your account. The packages stay in `mlcourse`. The `--env` 
+    options keep the notebook's Python settings consistent with the terminal.
 
-Open a notebook and choose **Kernel → Change Kernel → ML course (CUDA 12.6)**. Run the following Python code in a **notebook cell** using **Shift+Enter**.
+    #### 5. Test the installation in a notebook
 
-```python
-import sys
-import numpy as np
-import pandas as pd
-import sklearn
-import rdkit
-import shap
-import torch
-import torchvision
+    Open a notebook and choose **Kernel → Change Kernel → ML course (CUDA 12.6)**. Run the following Python 
+    code in a **notebook cell** using **Shift+Enter**.
 
-print("Python executable:", sys.executable)
-print("Python version:", sys.version.split()[0])
-print("NumPy:", np.__version__)
-print("Pandas:", pd.__version__)
-print("Scikit-learn:", sklearn.__version__)
-print("RDKit:", rdkit.__version__)
-print("SHAP:", shap.__version__)
-print("PyTorch:", torch.__version__)
-print("Torchvision:", torchvision.__version__)
-print("CUDA version:", torch.version.cuda)
-print("GPU available:", torch.cuda.is_available())
+    ```python
+    import sys
+    import numpy as np
+    import pandas as pd
+    import sklearn
+    import rdkit
+    import shap
+    import torch
+    import torchvision
 
-if torch.cuda.is_available():
-    print("GPU:", torch.cuda.get_device_name(0))
-    x = torch.ones((1000, 1000), device="cuda")
-    y = x @ x
-    print("Calculation device:", y.device)
-    print("Result shape:", y.shape)
-    print("First entry:", y[0, 0].item())
-else:
-    print("GPU test skipped. Check your GPU allocation and selected kernel.")
-```
+    print("Python executable:", sys.executable)
+    print("Python version:", sys.version.split()[0])
+    print("NumPy:", np.__version__)
+    print("Pandas:", pd.__version__)
+    print("Scikit-learn:", sklearn.__version__)
+    print("RDKit:", rdkit.__version__)
+    print("SHAP:", shap.__version__)
+    print("PyTorch:", torch.__version__)
+    print("Torchvision:", torchvision.__version__)
+    print("CUDA version:", torch.version.cuda)
+    print("GPU available:", torch.cuda.is_available())
 
-The Python path should end in `mlcourse/bin/python`. On an L40S, the last lines should look like this.
+    if torch.cuda.is_available():
+        print("GPU:", torch.cuda.get_device_name(0))
+        x = torch.ones((1000, 1000), device="cuda")
+        y = x @ x
+        print("Calculation device:", y.device)
+        print("Result shape:", y.shape)
+        print("First entry:", y[0, 0].item())
+    else:
+        print("GPU test skipped. Check your GPU allocation and selected kernel.")
+    ```
 
-```text
-CUDA version: 12.6
-GPU available: True
-GPU: NVIDIA L40S
-Calculation device: cuda:0
-Result shape: torch.Size([1000, 1000])
-First entry: 1000.0
-```
+    The Python path should end in `mlcourse/bin/python`. On an L40S, the last lines should look like this.
 
-The `@` operator multiplies the matrices. Each entry is a dot product of two vectors of 1,000 ones, so its value is 1,000. If you see `GPU available: False` in a CPU session, you can still do the CPU exercises. Start a GPU session for this test.
+    ```text
+    CUDA version: 12.6
+    GPU available: True
+    GPU: NVIDIA L40S
+    Calculation device: cuda:0
+    Result shape: torch.Size([1000, 1000])
+    First entry: 1000.0
+    ```
 
-#### Using the environment in later sessions
+    The `@` operator multiplies the matrices. Each entry is a dot product of two vectors of 1,000 ones, so 
+    its value is 1,000. If you see `GPU available: False` in a CPU session, you can still do the CPU exercises. Start a GPU session for this test.
 
-**In JupyterLab**, select **ML course (CUDA 12.6)**. You can start working immediately.
+    #### Using the environment in later sessions
 
-**In a new terminal**, return to the directory containing `mlcourse` and run the following commands.
+    **In JupyterLab**, select **ML course (CUDA 12.6)**. You can start working immediately.
 
-```bash
-ml GCCcore/13.2.0 Python/3.11.5 JupyterLab/4.2.0 CUDA/12.6.0
-unset PYTHONPATH PYTHONHOME EBPYTHONPREFIXES PYTHONUSERBASE
-export PYTHONNOUSERSITE=1
-source mlcourse/bin/activate
-```
+    **In a new terminal**, return to the directory containing `mlcourse` and run the following commands.
 
-When you finish, type `deactivate` in the terminal. This leaves your installed packages in place for the next session.
+    ```bash
+    ml GCCcore/13.2.0 Python/3.11.5 JupyterLab/4.2.0 CUDA/12.6.0
+    unset PYTHONPATH PYTHONHOME EBPYTHONPREFIXES PYTHONUSERBASE
+    export PYTHONNOUSERSITE=1
+    source mlcourse/bin/activate
+    ```
+
+    When you finish, type `deactivate` in the terminal. This leaves your installed packages in place for the next session.
+
+??? info "Day 3. Setup QM9 exercise"
+
+    Use **ML course (CUDA 12.6)** for the main course. Only the advanced QM9 example in Section 8 imports DeepChem. It uses 
+    molecular fingerprints and a scikit-learn Random Forest, so a CPU allocation is sufficient. Allow enough memory and 
+    project storage for the full dataset.
+
+    ## 1. Create a separate environment once
+
+    Open a **fresh JupyterLab terminal** in your own course directory. Run each block in order. If a command fails, stop and 
+    check its message. Keep the existing `mlcourse` folder unchanged.
+
+    ```bash
+    ml GCCcore/13.2.0 Python/3.11.5 JupyterLab/4.2.0 CUDA/12.6.0
+    unset PYTHONPATH PYTHONHOME EBPYTHONPREFIXES PYTHONUSERBASE
+    unset PIP_TARGET PIP_PREFIX
+    export PYTHONNOUSERSITE=1
+    export PIP_USER=0
+    export PIP_NO_CACHE_DIR=1
+    export TMPDIR="$PWD/.qm9-tmp"
+    export DEEPCHEM_DATA_DIR="$PWD/qm9-data-20260821"
+    mkdir -p -m 700 "$TMPDIR" "$DEEPCHEM_DATA_DIR"
+
+    python -m venv mlcourse-qm9
+    source mlcourse-qm9/bin/activate
+    command -v python
+    ```
+
+    Check that the path ends in `mlcourse-qm9/bin/python`. Only then install the packages. The last command checks the installed dependencies.
+
+    ```bash
+    python -m pip install --upgrade pip wheel
+    python -m pip install ipykernel numpy==1.26.4 pandas==2.3.3 scikit-learn==1.9.1 rdkit==2026.9.3 deepchem==2.8.1.dev20260821122258
+    python -m pip check
+    ```
+
+    After `No broken requirements found.`, register a new kernel. Copy all four lines as one command.
+
+    ```bash
+    python -m ipykernel install --user --name mlcourse-qm9 --display-name "ML course (QM9)" \
+        --env PYTHONPATH "" --env PYTHONHOME "" --env EBPYTHONPREFIXES "" --env PYTHONNOUSERSITE 1 \
+        --env DEEPCHEM_DATA_DIR "$DEEPCHEM_DATA_DIR" --env TMPDIR "$TMPDIR"
+    ```
+
+    Keep both directories in place. The kernel uses their full paths each time it starts. Use a fresh data directory for 
+    the first run with this version. Old processed data may contain incorrect labels.
+
+    ## 2. Check the loader before downloading QM9
+
+    Open a **new notebook** and select **ML course (QM9)**. Run this cell. It uses five small molecules with artificial 
+    row numbers to check whether their labels stay in order as DeepChem reads the files in batches of two. It does not download QM9.
+
+    ```python
+    import sys
+    import tempfile
+    from pathlib import Path
+    import deepchem as dc
+    import numpy as np
+    import pandas as pd
+    from rdkit import Chem
+    from sklearn.ensemble import RandomForestRegressor
+
+    print("Python", sys.executable)
+    print("DeepChem", dc.__version__, "NumPy", np.__version__)
+    smiles = ["CC", "CCC", "CCO", "CCN", "CCCl"]
+    labels = [1, 2, 3, 4, 5]
+
+    with tempfile.TemporaryDirectory() as folder:
+        sdf = Path(folder) / "check.sdf"
+        with Chem.SDWriter(str(sdf)) as writer:
+            for text in smiles:
+                writer.write(Chem.MolFromSmiles(text))
+        pd.DataFrame({"row_label": labels}).to_csv(str(sdf) + ".csv", index=False)
+        fp = dc.feat.CircularFingerprint(radius=2, size=1024)
+        loader = dc.data.SDFLoader(tasks=["row_label"], featurizer=fp, sanitize=True)
+        data = loader.create_dataset(str(sdf), data_dir=str(Path(folder) / "features"), shard_size=2)
+        np.testing.assert_array_equal(data.ids, smiles)
+        np.testing.assert_array_equal(data.y[:, 0], labels)
+        assert data.X.shape == (5, 1024)
+        RandomForestRegressor(n_estimators=2, random_state=42).fit(data.X, data.y[:, 0])
+
+    print("Passed. All five molecules kept their correct labels.")
+    ```
+
+    If the test fails, stop before training. This checks label order and basic package compatibility. The numbers 1 
+    to 5 are test labels and have no chemical meaning.
+
 
 ## Course Schedule
 
