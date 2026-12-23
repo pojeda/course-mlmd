@@ -20,55 +20,63 @@ Once the job starts, connect to Jupyter to open a terminal or create a notebook.
 
 ### Set up Python for the course
 
-Install the packages **once**. If you already have the `mlcourse` environment, skip to **Using the environment in later sessions**.
-
-#### 1. Prepare the terminal
-
-In JupyterLab, open **File → New → Terminal**. Use `cd` to go to your own course directory on project storage. Run the Bash commands in steps 1–4 in the same terminal, one block at a time. Lines starting with `#` are comments. If a command fails, stop and check its message before continuing.
-
-```bash
-# Check your working directory
-pwd
-
-# Load the course software
-ml GCCcore/13.2.0 Python/3.11.5 JupyterLab/4.2.0 CUDA/12.6.0
-python --version
-
-# Keep Python packages from other environments out of the course environment
-unset PYTHONPATH PYTHONHOME EBPYTHONPREFIXES PYTHONUSERBASE
-unset PIP_TARGET PIP_PREFIX
-export PYTHONNOUSERSITE=1
-
-# Install packages in the active environment and skip the download cache
-export PIP_USER=0
-export PIP_NO_CACHE_DIR=1
-
-# Give pip space to unpack the large CUDA packages
-export TMPDIR="$PWD/.mlcourse-tmp"
-mkdir -p -m 700 "$TMPDIR"
-```
-
-Check that Python reports `3.11.5`. The command `unset` removes a setting from this terminal. The command `export` passes a setting to programs you start here.
-
-- `PYTHONNOUSERSITE=1` keeps packages from your personal Python package directory out of the course environment.
-- `PIP_USER=0` and `PIP_NO_CACHE_DIR=1` apply the pip options `--no-user` and `--no-cache-dir` to every installation in this terminal.
-- `TMPDIR` tells pip where to unpack files. `$PWD` is the directory printed by `pwd`. Using project storage helps avoid running out of space in `/scratch`.
-
-#### 2. Create and activate the virtual environment
-
-A virtual environment keeps the course packages in their own directory. The first command creates it. The second selects it for this terminal.
-
-```bash
-python -m venv mlcourse
-source mlcourse/bin/activate
-command -v python
-python -m pip --version
-```
-
-Before installing anything, check that the Python path ends in `mlcourse/bin/python` and that the pip path contains `mlcourse/lib/python3.11`.
-
-
 ??? info "Setup All Days"
+
+    Install the packages **once**. If you already have the `mlcourse` environment, skip to **Using the 
+    environment in later sessions**.
+
+    #### 1. Prepare the terminal
+
+    In JupyterLab, open **File → New → Terminal**. Use `cd` to go to your own course directory on project 
+    storage. Run the Bash commands in steps 1–4 in the same terminal, one block at a time. Lines starting 
+    with `#` are comments. If a command fails, stop and check its message before continuing.
+
+    ```bash
+    # Check your working directory
+    pwd
+
+    # Load the course software
+    ml GCCcore/13.2.0 Python/3.11.5 JupyterLab/4.2.0 CUDA/12.6.0
+    python --version
+
+    # Keep Python packages from other environments out of the course environment
+    unset PYTHONPATH PYTHONHOME EBPYTHONPREFIXES PYTHONUSERBASE
+    unset PIP_TARGET PIP_PREFIX
+    export PYTHONNOUSERSITE=1
+
+    # Install packages in the active environment and skip the download cache
+    export PIP_USER=0
+    export PIP_NO_CACHE_DIR=1
+
+    # Give pip space to unpack the large CUDA packages
+    export TMPDIR="$PWD/.mlcourse-tmp"
+    mkdir -p -m 700 "$TMPDIR"
+    ```
+
+    Check that Python reports `3.11.5`. The command `unset` removes a setting from this terminal. The command 
+    `export` passes a setting to programs you start here.
+
+    - `PYTHONNOUSERSITE=1` keeps packages from your personal Python package directory out of the course environment.
+    - `PIP_USER=0` and `PIP_NO_CACHE_DIR=1` apply the pip options `--no-user` and `--no-cache-dir` to every installation in this terminal.
+    - `TMPDIR` tells pip where to unpack files. `$PWD` is the directory printed by `pwd`. Using project storage helps avoid running out of space in `/scratch`.
+
+    #### 2. Create and activate the virtual environment
+
+    A virtual environment keeps the course packages in their own directory. The first command creates it. 
+    The second selects it for this terminal.
+
+    ```bash
+    python -m venv mlcourse
+    source mlcourse/bin/activate
+    command -v python
+    python -m pip --version
+    ```
+
+    Before installing anything, check that the Python path ends in `mlcourse/bin/python` and that 
+    the pip path contains `mlcourse/lib/python3.11`.
+
+
+    #### 3. Install the course packages
 
     `python -m pip` runs the package installer belonging to the Python you just selected. The symbol 
     `==` requests a specific version. Copy the commands in order.
