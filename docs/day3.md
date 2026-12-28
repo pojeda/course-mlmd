@@ -2262,6 +2262,156 @@ selected atoms such as the $C_\alpha$ atoms of amino acid residues.
     three-dimensional environments have similar geometries, even if they occur
     at different positions in the protein sequence.
 
+#### Smooth Overlap of Atomic Positions
+
+The **Smooth Overlap of Atomic Positions (SOAP)** descriptor
+([Bartók, Kondor, and Csányi, Phys. Rev. B **87**, 184115, 2013](https://doi.org/10.1103/PhysRevB.87.184115))
+represents the local three-dimensional environment of an atom. Consider two carbon atoms
+in a protein backbone. The alpha carbon ($\mathrm{C}_\alpha$) is bonded to a nitrogen
+atom, while the carbonyl carbon forms a double bond with oxygen. SOAP can distinguish
+these sites using the identities and relative positions of the surrounding atoms.
+
+The cutoff radius $r_{\mathrm{cut}}$ sets the spatial scale of the environment. SOAP
+places a Gaussian function at each atomic position and builds a separate density for
+each element. Like ACE, it uses radial functions to describe distances and spherical
+harmonics to describe directions. Combining pairs of expansion coefficients gives the
+**SOAP power spectrum**, a feature vector $\mathbf{p}_i$ that is invariant to rotations,
+translations, and permutations of atoms of the same element.
+
+For two atomic environments $i$ and $j$, the **cosine similarity** of their SOAP vectors is
+
+$$
+K_{ij} = \frac{\mathbf{p}_i \cdot \mathbf{p}_j}{\lVert \mathbf{p}_i \rVert \, \lVert \mathbf{p}_j \rVert}.
+$$
+
+A value close to $1$ indicates similar local environments at the chosen resolution.
+For machine learning, we can use each vector to predict an atom-specific property or
+average the vectors to obtain a fixed-length representation of a molecule or protein.
+Averaging loses information about which atoms occupy particular environments.
+
+??? info "Advanced material — From atomic density to the power spectrum"
+
+    For a central atom $i$, the contribution of atoms of element $Z$ to the local
+    density can be written schematically as
+
+    $$
+    \rho_i^Z(\mathbf{r}) =
+    \sum_{j \in \mathcal{N}_i^Z}
+    \exp\left(
+    -\frac{\lVert \mathbf{r} - \mathbf{r}_{ij} \rVert^2}{2\sigma^2}
+    \right).
+    $$
+
+    Here, $\mathcal{N}_i^Z$ denotes the atoms of element $Z$ included in the local
+    environment, $\mathbf{r}_{ij} = \mathbf{r}_j - \mathbf{r}_i$, and $\sigma$ is
+    the Gaussian width. Expanding this density in radial functions and spherical
+    harmonics gives
+
+    $$
+    \rho_i^Z(\mathbf{r}) \approx
+    \sum_{n,\ell,m} c_{n\ell m}^{i,Z}
+    g_{n\ell}(r) Y_{\ell m}(\hat{\mathbf{r}}).
+    $$
+
+    In the [DScribe convention](https://singroup.github.io/dscribe/latest/tutorials/descriptors/soap.html),
+    each component of the power spectrum is
+
+    $$
+    p_{nn'\ell}^{i,ZZ'} =
+    \pi \sqrt{\frac{8}{2\ell+1}}
+    \sum_{m=-\ell}^{\ell}
+    \left(c_{n\ell m}^{i,Z}\right)^*
+    c_{n'\ell m}^{i,Z'}.
+    $$
+
+    The indices $n$ and $n'$ label radial functions, $\ell$ is the angular degree,
+    and $Z$ and $Z'$ label elements. The asterisk denotes complex conjugation.
+    Summing over $m$ removes the dependence on the orientation of the coordinate axes
+    while retaining information about angles between neighbors.
+
+??? note "Example — Comparing two carbon atoms in 3MUF"
+
+    In chain A of [3MUF](https://www.rcsb.org/structure/3MUF), compare the alpha carbon
+    (`CA`) and backbone carbonyl carbon (`C`) of glutamine 2. Then rotate and translate
+    the whole structure to check whether the SOAP vectors change. The two selected
+    atoms serve as centers. The calculation includes nearby atoms from the full PDB file.
+
+    If needed, install the packages in a Jupyter cell with `%pip install numpy ase dscribe`.
+
+    ```python
+    from pathlib import Path
+    from urllib.request import urlretrieve
+
+    import numpy as np
+    from ase.io import read
+    from dscribe.descriptors import SOAP
+
+    # 1. Reuse the local PDB file or download it from the RCSB PDB.
+    path = Path("3MUF.pdb")
+    if not path.exists():
+        urlretrieve("https://files.rcsb.org/download/3MUF.pdb", path)
+
+    atoms = read(path, format="proteindatabank")
+
+    # 2. Select the two carbon atoms by their PDB atom names.
+    gln2 = (
+        (atoms.arrays["residuenames"] == "GLN")
+        & (atoms.arrays["residuenumbers"] == 2)
+    )
+    names = atoms.arrays["atomtypes"]
+    centers = [
+        np.flatnonzero(gln2 & (names == name)).item()
+        for name in ("CA", "C")
+    ]
+
+    # 3. Use the full structure to describe the two selected centers.
+    soap = SOAP(
+        species=sorted(set(atoms.get_chemical_symbols())),
+        periodic=False,
+        r_cut=5.0,   # Cutoff radius in angstroms
+        sigma=0.5,   # Gaussian width in angstroms
+        n_max=6,     # Number of radial basis functions
+        l_max=4,     # Maximum angular degree
+    )
+
+    # 4. Each row describes one local environment.
+    P = soap.create(atoms, centers=centers)
+    p_ca, p_c = P
+    similarity = np.dot(p_ca, p_c) / (
+        np.linalg.norm(p_ca) * np.linalg.norm(p_c)
+    )
+
+    print("SOAP matrix shape:", P.shape)
+    print(f"Similarity between CA and C: {similarity:.4f}")
+
+    # 5. Rotate by 60 degrees around the z-axis and translate the structure.
+    moved = atoms.copy()
+    moved.rotate(60, "z", center="COM")
+    moved.translate([1.0, 2.0, 3.0])
+    P_moved = soap.create(moved, centers=centers)
+
+    print("SOAP vectors unchanged:", np.allclose(P, P_moved))
+    ```
+
+    **Expected output** for the complete 3MUF file
+
+    ```text
+    SOAP matrix shape: (2, 2325)
+    Similarity between CA and C: 0.8604
+    SOAP vectors unchanged: True
+    ```
+
+    Each row contains 2,325 features. The score of $0.8604$ shows that SOAP
+    distinguishes these two carbon sites. Moving the entire structure
+    preserves all relative distances and angles, so each vector agrees with its
+    original value within numerical precision.
+
+    **Exercise**
+
+    Change `r_cut` from 5.0 to 3.0 Å and rerun the example.
+    How does the similarity change? Why does the invariance check still return `True`?
+
+
 ### 2.8 Crystalline Materials and Periodic Representations
 
 Molecular representations usually describe finite collections of atoms, whereas crystals are
@@ -2516,7 +2666,7 @@ averaging many different trees tends to reduce these unstable fluctuations.
 The following example uses the **Matbench experimental band-gap dataset**, which contains 
 inorganic compositions together with experimentally measured band gaps. Each chemical 
 composition is converted into numerical elemental-property descriptors using the Magpie 
-descriptor set provided by Matminer.
+descriptor set provided by Matminer [arxiv:2005.00707].
 
 This dataset contains **compositions, not atomic coordinates or crystal structures**.
 Consequently, this model cannot distinguish polymorphs with the same composition.
@@ -2621,9 +2771,7 @@ depend on feature thresholds rather than distances between samples.
 
     # 12. Visualize the 10 most important features
     top_indices = indices[:10]
-
     top_names = [ feature_names[i] for i in top_indices ]
-
     top_importances = importances[ top_indices ]
 
     plt.figure( figsize=(10, 6))
@@ -2635,6 +2783,12 @@ depend on feature thresholds rather than distances between samples.
     plt.tight_layout()
     plt.savefig( "random-forest-materials.png", dpi=300, bbox_inches="tight")
     plt.show()
+
+    # Compare experimental and predicted band gaps
+    comparison = df.loc[X_val.index, ["composition", "gap expt"]].copy()
+    comparison["Predicted gap (eV)"] = y_pred
+    comparison["Absolute error (eV)"] = np.abs(y_val - y_pred)
+    print(comparison.head(10))
     ```
 
 In this example, each material is initially represented by its chemical composition. 
@@ -2846,8 +3000,7 @@ For nonconstant targets, $R^2$ measures the relative reduction in squared error
 compared with a constant prediction equal to the evaluation-set mean $\bar{y}$.
 
 $$
-R^2 = 1 - \frac{\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}
-                {\sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2}
+R^2 = 1 - \frac{\sum_{i=1}^{n} \left( y_i - \hat{y}_i \right)^2}{\sum_{i=1}^{n} \left( y_i - \bar{y} \right)^2}
 $$
 
 An $R^2$ of 1 indicates perfect predictions, while $R^2 = 0$ corresponds to a model
@@ -3047,21 +3200,14 @@ regression model is trained to predict the measured logarithmic solubility.
 
     # Remove invalid rows if necessary
     valid_rows = np.isfinite(X).all(axis=1) & np.isfinite(y)
-
     X = X.loc[valid_rows].reset_index( drop=True)
-
     y = y.loc[valid_rows].reset_index( drop=True)
 
     print( "\nDescriptor matrix shape:", X.shape)
 
     # 4. Split into training and test sets
     X_train, X_test, y_train, y_test = (
-        train_test_split(
-            X,
-            y,
-            test_size=0.20,
-            random_state=42
-        )
+        train_test_split(X,y,test_size=0.20,random_state=42)
     )
 
     # 5. Define the QSPR regression model
@@ -3075,11 +3221,8 @@ regression model is trained to predict the measured logarithmic solubility.
 
     # 8. Evaluate predictive performance
     mae = mean_absolute_error( y_test, y_pred)
-
     mse = mean_squared_error( y_test, y_pred)
-
     rmse = np.sqrt(mse)
-
     r2 = r2_score( y_test, y_pred)
 
     print(f"\nTest MAE:  {mae:.3f}")
@@ -3099,7 +3242,7 @@ regression model is trained to predict the measured logarithmic solubility.
     plt.ylabel("Predicted Log Solubility")
     plt.title("QSPR Prediction of Aqueous Solubility")
     plt.tight_layout()
-    plt.savefig( "qsar-solubility.png", dpi=300, bbox_inches="tight")
+    plt.savefig( "qspr-solubility.png", dpi=300, bbox_inches="tight")
     plt.show()
     ```
 
@@ -4279,6 +4422,40 @@ Permutation importance describes how strongly the **trained model** relies on ea
 descriptor for this particular evaluation dataset. It should not be interpreted as 
 evidence that the descriptor has a causal relationship with solubility.
 
+#### Residual Analysis
+
+??? note "Example using the predictions from Step 7"
+
+    ```python
+    residuals = ( y_test.to_numpy() - y_pred_test)
+
+    # Residuals vs. predicted values
+    plt.figure(figsize=(8, 6))
+    plt.scatter(y_pred_test,residuals,alpha=0.5)
+    plt.axhline(y=0,linestyle="--")
+    plt.xlabel("Predicted log₁₀(S / 1 mol L⁻¹)")
+    plt.ylabel("Residual (log₁₀ units)")
+    plt.title("Residual Plot")
+    plt.tight_layout()
+    plt.savefig("residual_plot.png",dpi=300,bbox_inches="tight")
+    plt.close()
+
+    # Residual distribution
+    plt.figure(figsize=(8, 6))
+    plt.hist(residuals,bins=30)
+    plt.xlabel("Residual (log₁₀ units)")
+    plt.ylabel("Frequency")
+    plt.title("Residual Distribution")
+    plt.tight_layout()
+    plt.savefig("residual_distribution.png",dpi=300,bbox_inches="tight")
+    plt.close()
+    ```
+
+For nonlinear machine learning models, residuals are not required to follow a normal 
+distribution. The purpose of these plots is therefore primarily diagnostic: they help 
+identify systematic bias, heteroscedasticity, large errors, and unusual regions of 
+the prediction space. With the sign convention above, a positive residual means that the model underestimated solubility.
+
 #### Model Interpretability with SHAP
 
 **SHAP (SHapley Additive exPlanations)** is an explainable artificial intelligence (XAI) method used 
@@ -4419,40 +4596,6 @@ interpretation can be affected by correlated features and the choice of referenc
     print("Baseline + SHAP values:", reconstructed)
     ```
 
-#### Residual Analysis
-
-??? note "Example using the predictions from Step 7"
-
-    ```python
-    residuals = ( y_test.to_numpy() - y_pred_test)
-
-    # Residuals vs. predicted values
-    plt.figure(figsize=(8, 6))
-    plt.scatter(y_pred_test,residuals,alpha=0.5)
-    plt.axhline(y=0,linestyle="--")
-    plt.xlabel("Predicted log₁₀(S / 1 mol L⁻¹)")
-    plt.ylabel("Residual (log₁₀ units)")
-    plt.title("Residual Plot")
-    plt.tight_layout()
-    plt.savefig("residual_plot.png",dpi=300,bbox_inches="tight")
-    plt.close()
-
-    # Residual distribution
-    plt.figure(figsize=(8, 6))
-    plt.hist(residuals,bins=30)
-    plt.xlabel("Residual (log₁₀ units)")
-    plt.ylabel("Frequency")
-    plt.title("Residual Distribution")
-    plt.tight_layout()
-    plt.savefig("residual_distribution.png",dpi=300,bbox_inches="tight")
-    plt.close()
-    ```
-
-For nonlinear machine learning models, residuals are not required to follow a normal 
-distribution. The purpose of these plots is therefore primarily diagnostic: they help 
-identify systematic bias, heteroscedasticity, large errors, and unusual regions of 
-the prediction space. With the sign convention above, a positive residual means that the model underestimated solubility.
-
 ### Step 9: Model Persistence and Prediction of New Molecules
 
 Once the final model has been selected, it can be saved for later use.
@@ -4528,102 +4671,314 @@ classical baseline; fingerprints do not explicitly describe 3D molecular geometr
 ??? note "Advanced: QM9 with DeepChem (large download and substantial memory use)"
 
     ```python
-    # Classical machine learning with QM9
-    # Model: Random Forest Regressor
-    # Target: HOMO energy
-
+    # QM9 Dataset: Predicting HOMO Energies with Random Forests
     import numpy as np
     import pandas as pd
 
-    import deepchem as dc
+    from pathlib import Path
+    from time import perf_counter
+
+    from rdkit import Chem, rdBase
+    from rdkit.Chem import rdFingerprintGenerator
 
     from sklearn.ensemble import RandomForestRegressor
+    from sklearn.model_selection import train_test_split
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-    # 1. Load QM9. Save the split indices or molecule IDs for reproducibility.
-    np.random.seed(42)  # A cached split can still be reused by DeepChem.
-    tasks, datasets, transformers = dc.molnet.load_qm9(
-        featurizer="ECFP", splitter="random",
-        transformers=["normalization"]
+    # 1. Configuration
+    start_time = perf_counter()
+
+    # Directory containing the previously downloaded QM9 dataset
+    data_dir = Path("qm9-data-day3")
+
+    # Number of decision trees
+    # Use 5 for a quick test or 100 for the complete exercise
+    n_trees = 100
+
+    # Morgan fingerprint parameters
+    radius = 2
+    fingerprint_size = 1024
+
+    # Random seed for reproducibility
+    random_seed = 42
+
+    print("RDKit version:", rdBase.rdkitVersion)
+    print("Data directory:", data_dir.resolve())
+
+    # 2. Load molecular properties
+    sdf_file = data_dir / "qm9.sdf"
+    csv_file = data_dir / "qm9.sdf.csv"
+
+    # Check that both files exist
+    for file in [sdf_file, csv_file]:
+        if not file.is_file():
+            raise FileNotFoundError(f"File not found: {file.resolve()}")
+
+    # Load molecular identifiers and HOMO energies
+    df = pd.read_csv(csv_file, usecols=["mol_id", "homo"])
+
+    print("\nNumber of molecules:", len(df))
+    print("\nFirst five molecules:")
+    print(df.head())
+
+    # Extract molecular identifiers and HOMO energies
+    molecule_ids = df["mol_id"].to_numpy()
+    energies = df["homo"].to_numpy(dtype=float)
+
+    # Check for invalid target values
+    if not np.isfinite(energies).all():
+        raise ValueError("The target column contains missing or infinite values.")
+
+    if not df["mol_id"].is_unique:
+        raise ValueError("Duplicate molecular identifiers detected.")
+
+    # 3. Initialize the Morgan fingerprint generator
+    # Radius 2 corresponds to ECFP4-type fingerprints
+    generator = rdFingerprintGenerator.GetMorganGenerator(
+        radius=radius, fpSize=fingerprint_size
     )
 
-    train_dataset, valid_dataset, test_dataset = datasets
+    # Allocate memory for binary fingerprints
+    # uint8 reduces memory consumption
+    fingerprints = np.zeros( (len(df), fingerprint_size), dtype=np.uint8)
 
-    print("QM9 tasks:")
-    print(tasks)
+    # Boolean array to identify molecules retained for training
+    valid_molecules = np.zeros(len(df), dtype=bool)
 
-    # 2. Select target property
-    target_name = "homo"
-    target_index = tasks.index(target_name)
+    # Counters for rejected molecules
+    invalid_count = 0
+    disconnected_count = 0
+    num_records = 0
 
-    # DeepChem datasets store:
-    #   X = molecular features
-    #   y = target values (already normalized by the transformer, see note)
-    X_train = train_dataset.X
-    y_train = train_dataset.y[:, target_index]
+    # 4. Read molecular structures and generate fingerprints
+    print("\nGenerating molecular fingerprints...\n")
 
-    X_valid = valid_dataset.X
-    y_valid = valid_dataset.y[:, target_index]
+    fingerprint_start = perf_counter()
 
-    X_test = test_dataset.X
-    y_test = test_dataset.y[:, target_index]
+    # Read molecules sequentially to reduce memory consumption
+    with sdf_file.open("rb") as source:
 
-    print("\nTraining shape:", X_train.shape)
-    print("Validation shape:", X_valid.shape)
-    print("Test shape:", X_test.shape)
+        supplier = Chem.ForwardSDMolSupplier(
+            source, sanitize=True, removeHs=False, strictParsing=False)
 
-    # 3. Train classical ML model
-    model = RandomForestRegressor(n_estimators=50, max_depth=16, max_features="sqrt", random_state=42, n_jobs=1)
+        while True:
+
+            # Suppress repetitive RDKit messages during molecule reading.
+            # Molecular sanitization remains enabled.
+            with rdBase.BlockLogs():
+                try:
+                    mol = next(supplier)
+                except StopIteration:
+                    break
+
+            i = num_records
+            num_records += 1
+
+            if num_records > len(df):
+                raise ValueError("The SDF contains more molecules than the CSV.")
+
+            # Display progress every 10,000 molecules
+            if num_records % 10000 == 0:
+
+                elapsed = perf_counter() - fingerprint_start
+                progress = 100 * num_records / len(df)
+
+                print(
+                    f"Processed {num_records:>7,} / {len(df):,} molecules "
+                    f"({progress:5.1f}%) | "
+                    f"Elapsed time: {elapsed:.1f} s",
+                    flush=True
+                )
+
+            # Skip molecules that failed RDKit sanitization
+            if mol is None:
+                invalid_count += 1
+                continue
+
+            # Verify that the molecular structure matches its CSV label.
+            # The SDF title begins with "gdb 1", whereas the CSV uses "gdb_1".
+            title = mol.GetProp("_Name")
+            sdf_id = "_".join(title.split()[:2])
+
+            if sdf_id != molecule_ids[i]:
+                raise ValueError(
+                    f"Molecular identifier mismatch at record {num_records}: "
+                    f"{sdf_id} != {molecule_ids[i]}"
+                )
+
+            # Exclude disconnected molecular structures
+            if len(Chem.GetMolFrags(mol)) != 1:
+                disconnected_count += 1
+                continue
+
+            # Generate the Morgan fingerprint
+            fingerprints[i] = generator.GetFingerprintAsNumPy(mol)
+
+            # Mark this molecule as valid
+            valid_molecules[i] = True
+
+    # Verify that both files contain the same number of records
+    if num_records != len(df):
+        raise ValueError("The SDF and CSV files have different record counts.")
+
+    print("\nFingerprint generation completed!")
+
+    # 5. Construct the feature matrix and target vector
+    # Apply the same Boolean mask to features, targets, and identifiers.
+    # This preserves the correspondence between molecules and energies.
+    X = fingerprints[valid_molecules]
+    y = energies[valid_molecules]
+    ids = molecule_ids[valid_molecules]
+
+    # Release the original fingerprint matrix
+    del fingerprints
+
+    print("\nDataset statistics:")
+    print(f"Original molecules:       {len(df):,}")
+    print(f"Invalid molecules:        {invalid_count:,}")
+    print(f"Disconnected molecules:   {disconnected_count:,}")
+    print(f"Retained molecules:       {len(y):,}")
+
+    print("\nFeature matrix shape:", X.shape)
+    print("Target vector shape:", y.shape)
+
+    print( f"\nFingerprint generation time: " f"{perf_counter() - fingerprint_start:.2f} seconds")
+
+    # 6. Split the dataset
+    # Training set:   80%
+    # Validation set: 10%
+    # Test set:       10%
+
+    indices = np.arange(len(y))
+    train_idx, remaining_idx = train_test_split(
+        indices, test_size=0.20, random_state=random_seed)
+
+    val_idx, test_idx = train_test_split(
+        remaining_idx, test_size=0.50, random_state=random_seed)
+
+    # Extract features and targets
+    X_train = X[train_idx]
+    X_val = X[val_idx]
+    X_test = X[test_idx]
+
+    y_train = y[train_idx]
+    y_val = y[val_idx]
+    y_test = y[test_idx]
+
+    print("\nDataset splits:")
+    print("Training set:  ", X_train.shape)
+    print("Validation set:", X_val.shape)
+    print("Test set:      ", X_test.shape)
+
+    # 7. Explore the target property
+    # HOMO energies are expressed in Hartree
+    print("\nHOMO energy statistics (training set):")
+
+    print(f"Mean:              {np.mean(y_train):.6f} Hartree")
+    print(f"Standard deviation:{np.std(y_train):.6f} Hartree")
+    print(f"Minimum:           {np.min(y_train):.6f} Hartree")
+    print(f"Maximum:           {np.max(y_train):.6f} Hartree")
+
+    # 8. Define the Random Forest regression model
+    model = RandomForestRegressor(
+        n_estimators=n_trees,
+        max_depth=None,
+        max_features="sqrt",
+        min_samples_split=2,
+        min_samples_leaf=1,
+        bootstrap=True,
+        random_state=random_seed,
+        n_jobs=1,       # Use one CPU worker
+        verbose=2       # Display progress during training
+    )
+
+    # 9. Train the model
+    print(f"\nTraining Random Forest with {n_trees} trees...\n")
+
+    training_start = perf_counter()
     model.fit(X_train, y_train)
+    training_time = perf_counter() - training_start
 
-    # 4. Validate model
-    y_valid_pred = model.predict(X_valid)
+    print("\nTraining completed!")
+    print(f"Training time: {training_time:.2f} seconds")
 
-    valid_mae = mean_absolute_error(y_valid, y_valid_pred)
-    valid_rmse = np.sqrt(mean_squared_error(y_valid, y_valid_pred))
-    valid_r2 = r2_score(y_valid, y_valid_pred)
+    # Disable verbose output during prediction
+    model.set_params(verbose=0)
 
-    print("\nValidation performance")
-    print(f"MAE (normalized):  {valid_mae:.4f}")
-    print(f"RMSE (normalized): {valid_rmse:.4f}")
-    print(f"R²:   {valid_r2:.4f}")
+    # 10. Evaluate the model on the validation set
+    y_val_pred = model.predict(X_val)
 
-    # 5. Final test evaluation
+    val_mae = mean_absolute_error(y_val, y_val_pred)
+    val_rmse = np.sqrt(mean_squared_error(y_val, y_val_pred))
+    val_r2 = r2_score(y_val, y_val_pred)
+
+    print("\nValidation performance:")
+    print(f"MAE:  {val_mae:.6f} Hartree")
+    print(f"RMSE: {val_rmse:.6f} Hartree")
+    print(f"R²:   {val_r2:.4f}")
+
+    # 11. Evaluate the model on the test set
     y_test_pred = model.predict(X_test)
 
     test_mae = mean_absolute_error(y_test, y_test_pred)
     test_rmse = np.sqrt(mean_squared_error(y_test, y_test_pred))
     test_r2 = r2_score(y_test, y_test_pred)
 
-    print("\nTest performance")
-    print(f"MAE (normalized):  {test_mae:.4f}")
-    print(f"RMSE (normalized): {test_rmse:.4f}")
+    print("\nTest performance:")
+    print(f"MAE:  {test_mae:.6f} Hartree")
+    print(f"RMSE: {test_rmse:.6f} Hartree")
     print(f"R²:   {test_r2:.4f}")
 
-    # 6. Compare true vs predicted values
+    # 12. Compare reference and predicted HOMO energies
     results = pd.DataFrame({
-        "true_homo_normalized": y_test[:10],
-        "predicted_homo_normalized": y_test_pred[:10],
+        "Molecule ID": ids[test_idx],
+        "Reference HOMO (Hartree)": y_test,
+        "Predicted HOMO (Hartree)": y_test_pred,
+        "Absolute Error (Hartree)": np.abs(y_test - y_test_pred)
     })
 
-    print("\nExample predictions:")
-    print(results)
+    print("\nFirst 10 predictions:\n")
+    display(results.head(10))
+
+    # 13. Display total execution time
+    total_time = perf_counter() - start_time
+
+    print("\nExecution completed successfully!")
+    print(f"Total execution time: {total_time:.2f} seconds")
+    print(f"Total execution time: {total_time / 60:.2f} minutes")
     ```
 
-Two points are worth keeping in mind when interpreting these results:
+Three points are worth keeping in mind when interpreting these results:
 
-- **Normalized targets**: `dc.molnet.load_qm9` returns a `NormalizationTransformer` that
-  standardizes `y`, so `dataset.y` is expressed in standard-deviation units rather than in
-  Hartree. This does not affect $R^2$ (which is invariant under an affine rescaling of the
-  target), but the reported MAE and RMSE are in normalized units, not physical energies.
-  For HOMO energies in hartree, multiply each normalized MAE or RMSE by the training standard deviation
-  `transformers[0].y_stds[target_index]`. For absolute energies, also add the corresponding training mean after rescaling.
+- **Target units** — The HOMO energies are extracted directly from the QM9
+  dataset and are expressed in Hartree ($E_h$). Since no target normalization
+  is performed, the predicted energies, MAE, and RMSE retain their original
+  physical units. The coefficient of determination ($R^2$) is dimensionless.
+  Energy values can be converted to electron volts using the following
+  conversion factor.
 
-- **Representation limits**: ECFP is a topological fingerprint that encodes connectivity but
-  no 3D geometry or electronic structure. HOMO energies depend on both, so a fingerprint-based
-  model is inherently limited for this target. Representations that capture geometry (such as
-  the Coulomb matrix, or 3D/graph neural network features) are generally far more suitable for
-  electronic properties.
+    $$
+    1\,E_h \approx 27.2114\,\mathrm{eV}
+    $$
+
+- **Representation limits** — Morgan fingerprints (ECFP-type fingerprints)
+  encode local atomic environments and molecular connectivity without
+  explicitly incorporating three-dimensional atomic coordinates. Although
+  the QM9 dataset provides optimized molecular geometries, this information
+  is not directly used by the random forest model. Consequently, different
+  conformations of the same molecule can produce identical fingerprints
+  despite having different electronic properties. Representations that
+  incorporate molecular geometry, such as Coulomb matrices, SOAP descriptors,
+  and three-dimensional graph neural networks, may improve the prediction
+  of geometry-dependent electronic properties.
+
+- **Data quality and preprocessing** — Some molecular structures in the
+  downloaded dataset fail RDKit's chemical sanitization checks or contain
+  disconnected fragments. These structures are excluded from this exercise
+  before training. The same filtering procedure is applied to the molecular
+  fingerprints and their corresponding target values to preserve their
+  alignment. This illustrates the importance of validating scientific
+  datasets before developing machine learning models.
 
 ## 9. Key Takeaways
 

@@ -92,7 +92,7 @@ Once the job starts, connect to Jupyter to open a terminal or create a notebook.
     python -m pip install scikit-learn==1.9.1 scikit-optimize joblib
 
     # Chemical and molecular representations
-    python -m pip install rdkit==2026.9.3 selfies ase networkx biopython
+    python -m pip install rdkit==2026.9.3 selfies ase networkx biopython dscribe
 
     # Chemical databases
     python -m pip install pubchempy chembl_webresource_client
