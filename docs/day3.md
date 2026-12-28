@@ -255,10 +255,11 @@ lowercase, such as `n` for aromatic nitrogen.
     print(f"Canonical SMILES: {canonical_smiles}")
 
     # Generate randomized SMILES (useful for data augmentation).
-    # doRandom=True changes the traversal order. Repeated outputs are
-    # possible, and the generated strings represent the same molecule.
+    # doRandom=True picks a random starting atom, and canonical=False
+    # disables canonical atom ranking; use them together. Repeated outputs
+    # are possible, and the generated strings represent the same molecule.
     for i in range(5):
-        random_smiles = Chem.MolToSmiles(mol, doRandom=True)
+        random_smiles = Chem.MolToSmiles(mol, canonical=False, doRandom=True)
         print(f"Random SMILES {i+1}: {random_smiles}")
     ```
 
@@ -449,8 +450,10 @@ MACCS keys are predefined structural fingerprints that represent molecules using
 of 166 numbered keys. Most keys indicate whether a particular substructure, functional group,
 or bonding motif is present in the molecule. Because the features are predefined and chemically 
 interpretable, MACCS keys are commonly used for molecular similarity searches, clustering, and other 
-cheminformatics tasks. In RDKit, the fingerprint has 167 positions because bit 0 is unused, 
-while positions 1 through 166 follow the public numbering. [RDKit leaves key 1 undefined](https://rdkit.org/docs/source/rdkit.Chem.MACCSkeys.html).
+cheminformatics tasks. RDKit returns a 167-bit vector so that positions 1 through 166 line up
+with the public key numbering: index 0 is padding and is never set, and
+[key 1 is left undefined](https://rdkit.org/docs/source/rdkit.Chem.MACCSkeys.html). At most
+165 of the 167 positions can therefore be set by a molecule.
 
 ??? note "Example"
 
@@ -764,7 +767,8 @@ z_i
 \end{bmatrix},
 $$
 
-where $\mathbf{r}_i$ represents the position of atom $i$ in ångströms (Å). Check for missing atoms and alternate locations before using a PDB model.
+where $\mathbf{r}_i$ represents the position of atom $i$ in ångströms (Å). Check for missing atoms 
+and alternate locations before using a PDB model.
 
 Such coordinate-based representations can serve as the starting point for calculating interatomic 
 distances, constructing molecular graphs, performing atomistic simulations, or preparing geometric 
@@ -1822,7 +1826,8 @@ chain A in the [3MUF PDB structure](https://www.rcsb.org/structure/3MUF).
 
 
     In this representation, each node corresponds to one observed standard amino acid residue with a $C_\alpha$ atom and stores
-    its three-dimensional coordinates. Sequence-neighbor edges approximate adjacency in
+    its three-dimensional coordinates. Chain A of 3MUF contributes 160 such residues, so the
+    graph has 160 nodes. Sequence-neighbor edges approximate adjacency in
     the primary sequence, while spatial-contact edges introduce information about
     the folded three-dimensional structure.
 
@@ -2244,7 +2249,10 @@ selected atoms such as the $C_\alpha$ atoms of amino acid residues.
     \end{bmatrix},
     $$
 
-    where each row represents one $C_\alpha$ environment. Check that the code gives $4+4(3+1)=20$ columns and that a rigid rotation leaves them unchanged up to roundoff.
+    where each row represents one $C_\alpha$ environment. With `n_max=4` and `l_max=3` the
+    basis has $4+4(3+1)=20$ columns, so chain A of 3MUF gives a $160\times 20$ matrix. Confirm
+    that a rigid rotation and translation of `coordinates` leave the matrix unchanged up to
+    floating-point roundoff.
 
     The example combines two levels of structural information. The radial terms 
     describe the distribution of neighboring residues around the central residue, while 
@@ -2630,9 +2638,10 @@ depend on feature thresholds rather than distances between samples.
     ```
 
 In this example, each material is initially represented by its chemical composition. 
-The Magpie featurizer transforms that composition into numerical descriptors containing 
-statistics of elemental properties such as atomic number, atomic mass, electronegativity, 
-and related quantities. The Random Forest then learns relationships between these 
+The dataset holds 4604 compositions with measured band gaps, and the Magpie featurizer
+transforms each composition into 132 numerical descriptors containing statistics
+(minimum, maximum, mean, range, and so on) of elemental properties such as atomic number,
+atomic mass, and electronegativity. The Random Forest then learns relationships between these 
 composition-derived descriptors and the experimental band gap.
 
 Because the target is continuous,
@@ -3793,15 +3802,19 @@ where $N$ is the number of molecules and $F$ is the number of molecular descript
 
         return features
 
-    # Calculate descriptors for all molecules
+    # Calculate descriptors for all molecules.
+    # valid_indices holds positions, so select with .iloc rather than .loc:
+    # the two agree only while the DataFrame keeps a default RangeIndex.
     features_list = []
     valid_indices = []
+
+    targets = data[target_col].to_numpy()
 
     for idx, smiles in enumerate( data[smiles_col]):
 
         features = ( calculate_molecular_features( smiles))
 
-        if features is not None and np.isfinite(data.loc[idx, target_col]):
+        if features is not None and np.isfinite(targets[idx]):
 
             features_list.append(features)
             valid_indices.append(idx)
@@ -3810,7 +3823,7 @@ where $N$ is the number of molecules and $F$ is the number of molecular descript
     X = pd.DataFrame(features_list)
 
     # Experimental solubility target
-    y = data.loc[ valid_indices, target_col ].reset_index( drop=True)
+    y = data[target_col].iloc[ valid_indices ].reset_index( drop=True)
 
     print(f"\nFeature matrix shape: {X.shape}")
     print(f"Target shape: {y.shape}")
@@ -3853,7 +3866,7 @@ measure of causality or as a complete description of predictive importance.
         raise ValueError("Investigate non-finite descriptors or targets before splitting.")
 
     # Check for equivalent SMILES and keep each molecular graph in one partition.
-    valid_smiles = data.loc[valid_indices, smiles_col].reset_index(drop=True)
+    valid_smiles = data[smiles_col].iloc[valid_indices].reset_index(drop=True)
 
     groups = valid_smiles.map(lambda s: Chem.MolToSmiles(Chem.MolFromSmiles(s)))
     print("Repeated structures:", groups.duplicated().sum())
@@ -3863,6 +3876,10 @@ measure of causality or as a complete description of predictive importance.
     # Feature-target correlations are calculated on the training set
     # in Step 3, after the data have been split.
     ```
+
+The duplicate check reports 11 repeated canonical structures in this version of ESOL, so a
+plain random split could place the same molecule, measured twice, on both sides of the split.
+Grouping on the canonical SMILES prevents that.
 
 A strong individual correlation may indicate that a descriptor contains 
 useful information about solubility. However, nonlinear models can also 
