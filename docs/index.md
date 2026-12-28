@@ -295,3 +295,12 @@ Once the job starts, connect to Jupyter to open a terminal or create a notebook.
 | Monday, 15 Feb., 14:00–16:00     | Module 2 (II), first part     |
 | Tuesday, 16 Feb., 13:00–15:00    | Module 2 (II), second part    |
 | Thursday, 18 Feb., 13:00–15:00   | Module 2 (III)                |
+
+
+!!! note "Disclaimer on the Use of AI"
+
+    Portions of these course materials have been generated or refined with the
+    assistance of generative artificial intelligence (AI) tools. The course instructors
+    have checked the content, accuracy, and academic integrity of the materials. Students are
+    encouraged to critically assess the information presented and consult
+    primary scientific sources whenever appropriate.
