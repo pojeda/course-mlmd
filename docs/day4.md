@@ -498,17 +498,19 @@ $$
 
 where: $y_i$ is the true value, $\hat{y}_i$ is the predicted value, and $n$ is the number of samples.
 
-##### Characteristics
+??? info "More details"
 
-* Penalizes large prediction errors more strongly because of the squared term
-* Smooth and differentiable everywhere, which suits gradient-based optimization
-* Sensitive to outliers
+    ##### Characteristics
 
-##### Typical Use Cases
+    * Penalizes large prediction errors more strongly because of the squared term
+    * Smooth and differentiable everywhere, which suits gradient-based optimization
+    * Sensitive to outliers
 
-* Molecular property prediction
-* Solubility estimation
-* Binding affinity prediction
+    ##### Typical Use Cases
+
+    * Molecular property prediction
+    * Solubility estimation
+    * Binding affinity prediction
 
 ```python
 def mse_loss(y_true, y_pred):
@@ -529,20 +531,22 @@ L(y, \hat{y}) =
 |y_i - \hat{y}_i|
 $$
 
-##### Advantages
+??? info "More details"
 
-* Less sensitive to large residuals than MSE. The absolute derivative with respect to a prediction
-  is $1/n$ for any nonzero residual. The parameter gradient still depends on the input and the model.
+    ##### Advantages
 
-##### Disadvantages
+    * Less sensitive to large residuals than MSE. The absolute derivative with respect to a prediction
+    is $1/n$ for any nonzero residual. The parameter gradient still depends on the input and the model.
 
-* Nondifferentiable at zero error, where a subgradient is used
-* Gradients do not increase for large errors
+    ##### Disadvantages
 
-##### Typical Use Cases
+    * Nondifferentiable at zero error, where a subgradient is used
+    * Gradients do not increase for large errors
 
-* Noisy experimental datasets
-* Robust molecular property prediction
+    ##### Typical Use Cases
+
+    * Noisy experimental datasets
+    * Robust molecular property prediction
 
 ```python
 def mae_loss(y_true, y_pred):
@@ -565,15 +569,17 @@ The predictions $\hat{y}_i$ are probabilities in $(0,1)$. In PyTorch,
 prefer the raw model logits with `nn.BCEWithLogitsLoss`, which combines the
 sigmoid transformation and binary cross-entropy in a numerically stable way.
 
-##### Typical Use Cases
+??? info "More details"
 
-* Toxic vs. non-toxic prediction
-* Active vs. inactive compounds
-* Disease classification
+    ##### Typical Use Cases
 
-##### Common Output Activation
+    * Toxic vs. non-toxic prediction
+    * Active vs. inactive compounds
+    * Disease classification
 
-* Sigmoid for converting inference-time logits to probabilities
+    ##### Common Output Activation
+
+    * Sigmoid for converting inference-time logits to probabilities
 
 ```python
 def binary_crossentropy(y_true, y_pred):
@@ -599,25 +605,24 @@ L(y, \hat{y}) =
 y_{ij}\log(\hat{y}_{ij})
 $$
 
-where:
+where: $C$ is the number of classes, $y_{ij}$ is the true label indicator,
+and $\hat{y}_{ij}$ is the predicted probability for class $j$.
 
-* $C$ is the number of classes,
-* $y_{ij}$ is the true label indicator,
-* $\hat{y}_{ij}$ is the predicted probability for class $j$.
+??? info "More details"
 
-The equation uses one-hot encoded targets: exactly one $y_{ij}$ equals 1 for
-each sample. PyTorch's `nn.CrossEntropyLoss` typically accepts integer class
-indices and raw logits, without an explicit softmax in the model.
+    The equation uses one-hot encoded targets: exactly one $y_{ij}$ equals 1 for
+    each sample. PyTorch's `nn.CrossEntropyLoss` typically accepts integer class
+    indices and raw logits, without an explicit softmax in the model.
 
-##### Typical Use Cases
+    ##### Typical Use Cases
 
-* Assigning a compound to one of several mutually exclusive classes. Use separate binary outputs if several functional groups may coexist.
-* Protein family prediction
-* Multi-class toxicity prediction
+    * Assigning a compound to one of several mutually exclusive classes. Use separate binary outputs if several functional groups may coexist.
+    * Protein family prediction
+    * Multi-class toxicity prediction
 
-##### Common Output Activation
+    ##### Common Output Activation
 
-* Softmax for converting inference-time logits to class probabilities
+    * Softmax for converting inference-time logits to class probabilities
 
 ```python
 def categorical_crossentropy(y_true, y_pred):
