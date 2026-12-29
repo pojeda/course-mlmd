@@ -496,11 +496,7 @@ L(y, \hat{y}) =
 (y_i - \hat{y}_i)^2
 $$
 
-where:
-
-* $y_i$ is the true value,
-* $\hat{y}_i$ is the predicted value,
-* $n$ is the number of samples.
+where: $y_i$ is the true value, $\hat{y}_i$ is the predicted value, and $n$ is the number of samples.
 
 ##### Characteristics
 
@@ -559,13 +555,9 @@ Binary Cross-Entropy (BCE) is commonly used for binary classification problems w
 predicts the probability of belonging to a single class.
 
 $$
-L(y, \hat{y}) =
--\frac{1}{n}
-\sum_{i=1}^{n}
+L(y, \hat{y}) = -\frac{1}{n} \sum_{i=1}^{n}
 \left[
-y_i \log(\hat{y}_i)
-+
-(1-y_i)\log(1-\hat{y}_i)
+y_i \log(\hat{y}_i) + (1-y_i)\log(1-\hat{y}_i)
 \right]
 $$
 
