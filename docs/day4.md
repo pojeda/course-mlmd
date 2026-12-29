@@ -147,19 +147,9 @@ In PyTorch, use raw logits with numerically stable classification losses.
 
 ##### Single Neuron
 
-Given an input vector:
-
-$$
-\mathbf{x} = [x_1, x_2, \dots, x_n]^T
-$$
-
-a weight vector:
-
-$$
-\mathbf{w} = [w_1, w_2, \dots, w_n]^T
-$$
-
-and a bias term $b$, the neuron computes the affine transformation:
+Given an input vector $\mathbf{x} = [x_1, x_2, \dots, x_n]^T$ a weight vector
+$\mathbf{w} = [w_1, w_2, \dots, w_n]^T$ and a bias term $b$, the neuron computes the 
+affine transformation:
 
 $$
 z = w_1x_1 + w_2x_2 + \cdots + w_nx_n + b
