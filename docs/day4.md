@@ -1486,6 +1486,25 @@ These activations describe outputs at inference. In PyTorch, use raw logits when
 with `BCEWithLogitsLoss` or `CrossEntropyLoss`, which apply the appropriate probability
 transformations internally.
 
+??? note "Example"
+
+    ```python
+    import torch.nn as nn
+
+    model = nn.Sequential(
+        nn.Linear(2048, 512),
+        nn.ReLU(),
+
+        nn.Linear(512, 256),
+        nn.ReLU(),
+
+        nn.Linear(256, 128),
+        nn.ReLU(),
+
+        nn.Linear(128, 1)
+    )
+    ```
+
 ??? info "Advanced material: Common Architecture Patterns"
 
     ##### Pattern 1: Pyramid architecture
@@ -1623,6 +1642,16 @@ Batch normalization often:
 * stabilizes training,
 * improves gradient flow,
 * and enables larger learning rates.
+
+#### Parameters and Hyperparameters
+
+In machine learning, parameters are internal values that a model learns from the training
+data to minimize a loss function. In neural networks, these include the weights and biases
+associated with each layer. Hyperparameters are configuration settings that control the
+model architecture and the learning process. They can be selected manually or optimized
+systematically using validation data. For example, the amount of neurons of hidden layers 
+and activation function are hyperparameters, while the weights connecting these neurons are 
+parameters learned during training.
 
 ### 2.2 Full training example
 
