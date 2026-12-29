@@ -55,34 +55,24 @@ Illustrative output: Predicted logS = -1.5 (not a measured result)
 
 ##### Example 2: Toxicity Prediction
 
-Models can learn associations between molecular patterns and toxicity labels
-without explicitly programmed substructure rules. Such associations require
-careful validation because toxicity depends on endpoint and exposure conditions.
-
-```text
-Possible training-data associations include:
-
-- Aromatic amines → potential carcinogenicity
-- Epoxide groups → DNA reactivity
-- Nitro groups → mutagenicity risk
-- Combinations of substructures → possible interactions between risk factors
-```
+Machine learning models can identify relationships between molecular structures
+and toxicity without explicitly programmed chemical rules. For example, a model
+may associate certain aromatic amines with carcinogenicity, epoxide groups with
+DNA reactivity, and some nitro compounds with mutagenicity. It can also recognize
+combinations of structural features that may contribute to toxic effects. These
+associations require careful validation because toxicity depends on factors such
+as dose, exposure conditions, and the biological endpoint being evaluated.
 
 ##### Example 3: Drug-Likeness Prediction
 
-Rather than using only heuristic filters such as Lipinski's Rule of Five, a model
-can learn patterns associated with selected development outcomes. However, drug
-approval reflects many factors beyond molecular structure, including clinical efficacy.
-
-```text
-Potentially informative features include:
-
-- Favorable molecular weight ranges
-- Hydrogen-bonding patterns
-- Lipophilicity balance
-- Indicators of metabolic stability
-- Features related to blood-brain barrier permeability
-```
+Machine learning models can complement traditional screening criteria, such as
+Lipinski's Rule of Five, by learning relationships between molecular properties
+and drug development outcomes. Relevant features may include molecular weight,
+hydrogen-bonding capacity, lipophilicity, and indicators of metabolic stability.
+For compounds targeting the central nervous system, features associated with
+blood-brain barrier permeability may also be important. However, drug-likeness
+alone cannot guarantee successful drug development, which also depends on
+safety, clinical efficacy, and other pharmacological considerations.
 
 ##### Example 4: Crystalline Materials and Interatomic Potentials
 
@@ -102,14 +92,15 @@ $$
 $$
 
 Here, $\mathbf{r}_i$ is the position of atom $i$, $Z_j$ denotes atomic species,
-$\mathbf{A}$ contains the lattice vectors for a periodic system, and $\theta$ denotes the learned parameters. Molecular dynamics still requires
+$\mathbf{A}$ contains the lattice vectors for a periodic system, and $\theta$ denotes 
+the learned parameters. Molecular dynamics still requires
 numerical time integration; the model changes how energies and forces are evaluated.
 
 ### 1.2 Neural Network Basics
 
 A neural network consists of layers of units that apply mathematical operations
 to inputs using adjustable weights and biases. These parameters are learned by
-minimizing a loss function. Rosenblatt's perceptron (1958) was an important early
+minimizing a loss function. Rosenblatt's perceptron [Psychological Review, 65(6), 386–408] was an important early
 development, although modern multilayer networks are substantially more flexible.
 
 ![neuron-perceptron](../images/neuron-perceptron.png){: style="width: 600px;"}
@@ -122,10 +113,8 @@ without feedback connections or recurrent cycles.
 ##### Input Layer
 
 The input layer receives molecular representations such as fingerprints, molecular descriptors, embeddings, 
-or graph-based features.
-
-* Its size is determined by the dimensionality of the input features.
-* No activation function is typically applied at this stage.
+or graph-based features. Its size is determined by the dimensionality of the input features.
+No activation function is typically applied at this stage.
 
 ##### Hidden Layers
 
@@ -136,24 +125,15 @@ $$
 z = \sum_{i=1}^{n} w_i x_i + b
 $$
 
-where:
+where: $x_i$ are the input features, $w_i$ are the learnable weights, and $b$ is the bias term.
 
-* $x_i$ are the input features,
-* $w_i$ are the learnable weights,
-* $b$ is the bias term.
-
-The neuron output is then obtained through an activation function:
-
-$$
-a = f(z)
-$$
-
+The neuron output is then obtained through an activation function: $a = f(z)$.
 Multiple hidden layers can progressively learn increasingly abstract representations
 of molecular features.
 
 ##### Output Layer
 
-The output layer generates the final prediction.
+The output layer generates the final prediction, which can be of different types:
 
 * **Single-target regression:** typically uses a single output with a linear activation.
 * **Binary classification:** typically uses one logit during training.
