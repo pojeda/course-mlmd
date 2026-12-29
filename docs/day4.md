@@ -801,9 +801,7 @@ and a linear output layer. Run the forward pass and ReLU definitions first. Sect
 Optimization algorithms are responsible for updating the parameters of a neural network in order
 to minimize the loss function. During training, the optimizer uses gradients computed through
 backpropagation to determine how the weights and biases should change to improve model
-performance.
-
-Efficient optimization is essential in deep learning because neural networks often contain
+performance. Efficient optimization is essential in deep learning because neural networks often contain
 millions of parameters and highly non-convex loss surfaces.
 
 #### Gradient Descent
@@ -837,9 +835,8 @@ where:
 gradients computed through backpropagation.
 
 The learning rate controls the step size of each parameter update:
-
-* Large learning rates may cause unstable training or divergence.
-* Small learning rates can lead to very slow convergence.
+large learning rates may cause unstable training or divergence while
+small learning rates can lead to very slow convergence.
 
 #### Batch Gradient Descent
 
@@ -1294,9 +1291,7 @@ $$
 \right)
 $$
 
-where:
-
-* $\lambda$ is the weight decay coefficient.
+where: $\lambda$ is the weight decay coefficient.
 
 ##### Benefits
 
@@ -1442,7 +1437,6 @@ overfit and memorize the training set.
 ##### Input layer
 
 The input dimension corresponds to the number of molecular features.
-
 Examples:
 
 * Morgan fingerprints: $1024$–$4096$ bits
@@ -1458,9 +1452,7 @@ $$
 ##### Hidden layers
 
 Hidden layers learn increasingly abstract representations of molecular structure-property
-relationships.
-
-General recommendations:
+relationships. General recommendations:
 
 * Consider modest hidden dimensions, such as 128–512 units, as initial candidates
 * Try shallower and narrower models before increasing complexity
@@ -1494,95 +1486,95 @@ These activations describe outputs at inference. In PyTorch, use raw logits when
 with `BCEWithLogitsLoss` or `CrossEntropyLoss`, which apply the appropriate probability
 transformations internally.
 
-#### Common Architecture Patterns
+??? info "Advanced material: Common Architecture Patterns"
 
-##### Pattern 1: Pyramid architecture
+    ##### Pattern 1: Pyramid architecture
 
-A useful starting design for some molecular property prediction tasks.
+    A useful starting design for some molecular property prediction tasks.
 
-```text
-Input (2048)
-    ↓
-Hidden Layer (512)
-    ↓
-Hidden Layer (256)
-    ↓
-Hidden Layer (128)
-    ↓
-Output (1)
-```
+    ```text
+    Input (2048)
+        ↓
+    Hidden Layer (512)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Hidden Layer (128)
+        ↓
+    Output (1)
+    ```
 
-**Characteristics:**
+    **Characteristics:**
 
-* Gradually compresses information
-* Encourages hierarchical feature learning
-* Reduces parameter count in deeper layers
-* May improve generalization, depending on the dataset and regularization
+    * Gradually compresses information
+    * Encourages hierarchical feature learning
+    * Reduces parameter count in deeper layers
+    * May improve generalization, depending on the dataset and regularization
 
-This architecture is one option when the input is high-dimensional, as with molecular
-fingerprints.
+    This architecture is one option when the input is high-dimensional, as with molecular
+    fingerprints.
 
-##### Pattern 2: Bottleneck (hourglass) architecture
+    ##### Pattern 2: Bottleneck (hourglass) architecture
 
-```text
-Input (2048)
-    ↓
-Hidden Layer (256)
-    ↓
-Bottleneck Layer (128)
-    ↓
-Hidden Layer (256)
-    ↓
-Output (1)
-```
+    ```text
+    Input (2048)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Bottleneck Layer (128)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Output (1)
+    ```
 
-**Characteristics:**
+    **Characteristics:**
 
-* Encourages, but does not guarantee, compact internal representations
-* Can be useful for feature extraction when trained and evaluated appropriately
+    * Encourages, but does not guarantee, compact internal representations
+    * Can be useful for feature extraction when trained and evaluated appropriately
 
-The bottleneck layer acts as a compressed representation of the molecule. Note that the diagram
-above is a bottleneck *regressor*: it narrows and then re-expands before producing a single
-prediction. A true autoencoder shares the same hourglass shape but reconstructs its own input,
-so its output layer would have dimension 2048 rather than 1, and it is trained without labels.
+    The bottleneck layer acts as a compressed representation of the molecule. Note that the diagram
+    above is a bottleneck *regressor*: it narrows and then re-expands before producing a single
+    prediction. A true autoencoder shares the same hourglass shape but reconstructs its own input,
+    so its output layer would have dimension 2048 rather than 1, and it is trained without labels.
 
-##### Pattern 3: Constant-width architecture
+    ##### Pattern 3: Constant-width architecture
 
-```text
-Input (2048)
-    ↓
-Hidden Layer (256)
-    ↓
-Hidden Layer (256)
-    ↓
-Hidden Layer (256)
-    ↓
-Output (1)
-```
+    ```text
+    Input (2048)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Hidden Layer (256)
+        ↓
+    Output (1)
+    ```
 
-**Characteristics:**
+    **Characteristics:**
 
-* Maintains representational capacity across layers
-* Useful for highly non-linear mappings
-* Easier to tune than aggressively shrinking architectures
+    * Maintains representational capacity across layers
+    * Useful for highly non-linear mappings
+    * Easier to tune than aggressively shrinking architectures
 
-This design maintains width, although the extra parameters can overfit small molecular datasets.
+    This design maintains width, although the extra parameters can overfit small molecular datasets.
 
-#### Depth vs. Width Trade-Off
+    #### Depth vs. Width Trade-Off
 
-The architecture depth and width strongly affect learning behavior.
+    The architecture depth and width strongly affect learning behavior.
 
-| Architecture Type      | Advantages                                           | Disadvantages                                         | Best Use Cases                                  |
-| ---------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| Deep and narrow        | Can build hierarchical features                      | Optimization can be difficult                         | Tasks that benefit from composing many operations |
-| Shallow and wide       | Shorter path for gradients                           | Wide layers can require many parameters                | A useful comparison on tabular descriptors       |
-| Balanced architectures | Good compromise between expressiveness and stability | May not fully optimize extreme cases                  | Recommended starting point                      |
+    | Architecture Type      | Advantages                                           | Disadvantages                                         | Best Use Cases                                  |
+    | ---------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+    | Deep and narrow        | Can build hierarchical features                      | Optimization can be difficult                         | Tasks that benefit from composing many operations |
+    | Shallow and wide       | Shorter path for gradients                           | Wide layers can require many parameters                | A useful comparison on tabular descriptors       |
+    | Balanced architectures | Good compromise between expressiveness and stability | May not fully optimize extreme cases                  | Recommended starting point                      |
 
-One candidate architecture for molecular property prediction is:
+    One candidate architecture for molecular property prediction is:
 
-$$
-2048 \rightarrow 512 \rightarrow 256 \rightarrow 128 \rightarrow 1
-$$
+    $$
+    2048 \rightarrow 512 \rightarrow 256 \rightarrow 128 \rightarrow 1
+    $$
 
 #### Regularization Strategies
 
