@@ -264,31 +264,33 @@ $$
 f(x) = \max(0, x)
 $$
 
-Its derivative is:
+??? info "More details"
 
-$$
-f'(x) =
-\begin{cases}
-1, & x > 0 \\
-0, & x < 0
-\end{cases}
-$$
+    Its derivative is:
 
-Strictly, ReLU is not differentiable at $x = 0$. In practice a subgradient is used, and the
-value $0$ is the conventional choice (the one adopted in the code below).
+    $$
+    f'(x) =
+    \begin{cases}
+    1, & x > 0 \\
+    0, & x < 0
+    \end{cases}
+    $$
 
-##### Advantages
+    Strictly, ReLU is not differentiable at $x = 0$. In practice a subgradient is used, and the
+    value $0$ is the conventional choice (the one adopted in the code below).
 
-* Computationally efficient and easy to implement
-* Helps reduce the vanishing gradient problem
-* Encourages sparse activations since negative inputs produce zero output
-* Common default choice for hidden layers in deep networks
+    ##### Advantages
 
-##### Disadvantages
+    * Computationally efficient and easy to implement
+    * Helps reduce the vanishing gradient problem
+    * Encourages sparse activations since negative inputs produce zero output
+    * Common default choice for hidden layers in deep networks
 
-* Can suffer from the **dead ReLU problem**, in which a neuron outputs zero
-  for most or all training inputs and may stop receiving useful gradients
-* Outputs are not zero-centered
+    ##### Disadvantages
+
+    * Can suffer from the **dead ReLU problem**, in which a neuron outputs zero
+    for most or all training inputs and may stop receiving useful gradients
+    * Outputs are not zero-centered
 
 ```python
 def relu(x):
@@ -310,20 +312,24 @@ x, & x > 0 \\
 \end{cases}
 $$
 
-where $\alpha$ is typically 0.01. Its derivative is:
+where $\alpha$ is typically 0.01. 
 
-$$
-f'(x) =
-\begin{cases}
-1, & x > 0 \\
-\alpha, & x < 0
-\end{cases}
-$$
+??? info "More details"
 
-##### Advantages
+    Its derivative is:
 
-* Reduces the risk of dead neurons by allowing a nonzero slope for negative inputs
-* Maintains a small gradient for negative values
+    $$
+    f'(x) =
+    \begin{cases}
+    1, & x > 0 \\
+    \alpha, & x < 0
+    \end{cases}
+    $$
+
+    ##### Advantages
+
+    * Reduces the risk of dead neurons by allowing a nonzero slope for negative inputs
+    * Maintains a small gradient for negative values
 
 ```python
 def leaky_relu(x, alpha=0.01):
@@ -345,15 +351,17 @@ x, & x > 0 \\
 \end{cases}
 $$
 
-##### Advantages
+??? info "More details"
 
-* Mean activations closer to zero, which can speed up convergence
-* Differentiable at zero when $\alpha=1$ (the common default)
-* Produces negative, saturating outputs rather than a constant zero
+    ##### Advantages
 
-##### Disadvantages
+    * Mean activations closer to zero, which can speed up convergence
+    * Differentiable at zero when $\alpha=1$ (the common default)
+    * Produces negative, saturating outputs rather than a constant zero
 
-* More expensive than ReLU because of the exponential
+    ##### Disadvantages
+
+    * More expensive than ReLU because of the exponential
 
 ```python
 def elu(x, alpha=1.0):
@@ -371,23 +379,25 @@ $$
 f(x) = \frac{1}{1 + e^{-x}}
 $$
 
-Its derivative is:
+??? info "More details"
 
-$$
-f'(x) = f(x)\left(1 - f(x)\right)
-$$
+    Its derivative is:
 
-##### Common Use Cases
+    $$
+    f'(x) = f(x)\left(1 - f(x)\right)
+    $$
 
-* Output layer for binary classification
-* Gate functions in recurrent architectures such as LSTMs and GRUs
+    ##### Common Use Cases
 
-##### Disadvantages
+    * Output layer for binary classification
+    * Gate functions in recurrent architectures such as LSTMs and GRUs
 
-* Suffers from the vanishing gradient problem for large positive or negative inputs, where
-  the derivative approaches zero
-* Outputs are not zero-centered
-* More computationally expensive than ReLU
+    ##### Disadvantages
+
+    * Suffers from the vanishing gradient problem for large positive or negative inputs, where
+    the derivative approaches zero
+    * Outputs are not zero-centered
+    * More computationally expensive than ReLU
 
 ```python
 def sigmoid(x):
@@ -406,21 +416,23 @@ $$
 f(x) = \tanh(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}}
 $$
 
-Its derivative is:
+??? info "More details"
 
-$$
-f'(x) = 1 - \tanh^2(x)
-$$
+    Its derivative is:
 
-##### Advantages
+    $$
+    f'(x) = 1 - \tanh^2(x)
+    $$
 
-* Outputs of either sign can aid optimization compared with sigmoid
-* Produces stronger gradients near the origin, where $f'(0) = 1$ compared with $0.25$ for
-  sigmoid
+    ##### Advantages
 
-##### Disadvantages
+    * Outputs of either sign can aid optimization compared with sigmoid
+    * Produces stronger gradients near the origin, where $f'(0) = 1$ compared with $0.25$ for
+    sigmoid
 
-* Still affected by vanishing gradients for large input magnitudes
+    ##### Disadvantages
+
+    * Still affected by vanishing gradients for large input magnitudes
 
 ```python
 def tanh(x):
@@ -439,10 +451,12 @@ $$
 \operatorname{softmax}(\mathbf{x})_i = \frac{e^{x_i}}{\sum_{j=1}^{K} e^{x_j}}, \qquad i = 1, \dots, K
 $$
 
-##### Properties
+??? info "More details"
 
-* Outputs are positive and sum to 1
-* Commonly used in the output layer for multi-class classification
+    ##### Properties
+
+    * Outputs are positive and sum to 1
+    * Commonly used in the output layer for multi-class classification
 
 ```python
 def softmax(x, axis=0):  # Classes in rows by default. Use axis=1 for (samples, classes).
