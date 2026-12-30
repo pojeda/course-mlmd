@@ -210,15 +210,6 @@ required performance, safety, synthesis, and process compatibility criteria.
 
 ## 4. Latent Variables and Learned Representations
 
-A **latent variable** $\mathbf{z}$ is an internal variable that can capture variation in
-the data. A common starting choice is to draw a vector of independent standard normal
-random numbers. A generator then transforms this latent input into a sample.
-
-Different latent vectors can lead to different outputs. For example, a molecular
-generator might map two nearby latent vectors to similar molecules, although this
-behavior is not guaranteed. The latent space is learned rather than defined as a list
-of physical properties, and individual dimensions need not have an obvious meaning.
-
 In Section 2, we drew random numbers from a Gaussian distribution. In Section 3,
 we used a random input to generate different samples, even when the condition
 stayed the same. In the generator shown there, this input is the
