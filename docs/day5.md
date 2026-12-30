@@ -884,8 +884,129 @@ it does not change its internal geometry. Two important consequences follow:
   the input structure. A predicted force should rotate with the molecule, but a
   translation should not change the force vector.
 
-For example, rotating an isolated protein by 90 degrees should not change its predicted
-energy, but it should rotate the predicted atomic forces by the same amount.
+??? info "Advanced material"
+
+    ### 1. Invariance
+
+    A function is **invariant** under a transformation if its output remains
+    unchanged when the transformation is applied to the input.
+
+    Mathematically, this condition can be expressed as
+
+    $$
+    f(g\mathbf{x})=f(\mathbf{x}),
+    $$
+
+    where $\mathbf{x}$ represents the input and $g$ represents a transformation,
+    such as a rotation or translation.
+
+    #### Example: Invariance of Potential Energy
+
+    Consider an isolated molecule with a potential energy of $-10$ eV.
+    If we rotate the entire molecule by $90^\circ$ around the $z$-axis,
+    its internal atomic distances and bond angles remain unchanged.
+    Consequently, its potential energy should also remain unchanged.
+
+    $$
+    E(R\mathbf{x})=E(\mathbf{x})=-10\ \mathrm{eV},
+    $$
+
+    where $R$ is the rotation matrix applied to the coordinates of every
+    atom in the molecule, and $\mathbf{x}$ represents the collection of
+    atomic coordinates.
+
+    The potential energy is therefore **invariant under rotation**.
+    Similarly, translating the entire isolated molecule to another position
+    in space does not change its potential energy.
+
+    ### 2. Equivariance
+
+    A function is **equivariant** under a transformation if transforming
+    the input produces a corresponding transformation of the output.
+
+    For a vector-valued function under rotation, this condition can be
+    expressed as
+
+    $$
+    f(R\mathbf{x})=Rf(\mathbf{x}).
+    $$
+
+    This means that rotating the input before applying the function produces
+    the same result as applying the function first and then rotating its
+    output.
+
+    #### Example: Equivariance of Atomic Forces
+
+    Consider the same isolated molecule and suppose that the force acting
+    on a particular atom is
+
+    $$
+    \mathbf{F}_i(\mathbf{x})=
+    \begin{bmatrix}
+    2\\
+    0\\
+    0
+    \end{bmatrix}
+    \ \mathrm{eV/\mathring{A}}.
+    $$
+
+    We rotate the entire molecule by $90^\circ$ around the $z$-axis using
+    the following rotation matrix.
+
+    $$
+    R=
+    \begin{bmatrix}
+    0 & -1 & 0\\
+    1 & 0 & 0\\
+    0 & 0 & 1
+    \end{bmatrix}.
+    $$
+
+    The force acting on the atom must rotate consistently with the
+    molecular structure.
+
+    $$
+    \mathbf{F}_i(R\mathbf{x}) = R\mathbf{F}_i(\mathbf{x}).
+    $$
+
+    Performing the matrix-vector multiplication gives
+
+    $$
+    \mathbf{F}_i(R\mathbf{x})
+    =
+    \begin{bmatrix}
+    0 & -1 & 0\\
+    1 & 0 & 0\\
+    0 & 0 & 1
+    \end{bmatrix}
+    \begin{bmatrix}
+    2\\
+    0\\
+    0
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+    0\\
+    2\\
+    0
+    \end{bmatrix}
+    \ \mathrm{eV/\mathring{A}}.
+    $$
+
+    The magnitude of the force remains unchanged,
+
+    $$
+    \|\mathbf{F}_i(R\mathbf{x})\| = \|\mathbf{F}_i(\mathbf{x})\| = 2\ \mathrm{eV/\mathring{A}},
+    $$
+
+    while its direction rotates by $90^\circ$, consistently with the
+    rotation of the molecule.
+
+    The atomic force is therefore **equivariant under rotation**.
+    However, translating the entire isolated molecule leaves both the
+    magnitude and direction of the force unchanged, illustrating
+    **translation invariance**.
+
 
 These distinctions are central in geometry-based molecular machine learning. Importantly,
 **not every successful protein model hard-codes geometric equivariance into its neural
