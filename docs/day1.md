@@ -1012,6 +1012,97 @@ numerically stable way. It uses natural logarithms, so the loss is in nats.
     print("Cross-entropy loss:", loss.item())
     ```
 
+### Kullback–Leibler (KL) Divergence
+
+The **Kullback–Leibler (KL) divergence**, also known as relative entropy,
+quantifies how much one probability distribution differs from another.
+In machine learning, it is commonly used to compare a reference probability
+distribution with an approximation produced by a model. It measures the
+expected additional logarithmic loss incurred when using an approximate
+distribution $Q$ to describe observations drawn from a distribution $P$.
+
+#### Mathematical Definition
+
+For two discrete probability distributions $P$ and $Q$, the KL divergence
+is defined as
+
+$$
+D_{\mathrm{KL}}(P \parallel Q)
+= \sum_{i=1}^{N} P(x_i) \log\left( \frac{P(x_i)}{Q(x_i)} \right).
+$$
+
+For continuous probability distributions with probability density
+functions $p(x)$ and $q(x)$, the corresponding expression is
+
+$$
+D_{\mathrm{KL}}(P \parallel Q) = \int_{-\infty}^{\infty} p(x)
+\log\left( \frac{p(x)}{q(x)} \right)\,dx.
+$$
+
+Equivalently, the KL divergence can be expressed using the expected value.
+
+$$
+D_{\mathrm{KL}}(P \parallel Q) = \mathbb{E}_{x\sim P}
+\left[ \log\frac{p(x)}{q(x)} \right].
+$$
+
+When natural logarithms are used, the divergence is measured in units
+called **nats**. When logarithms of base 2 are used, it is measured in
+**bits**.
+
+??? info "Advanced Material"
+
+    #### Mathematical Properties
+
+    The KL divergence is always nonnegative.
+
+    $$
+    D_{\mathrm{KL}}(P \parallel Q) \geq 0.
+    $$
+
+    When both probability distributions are identical,
+
+    $$
+    D_{\mathrm{KL}}(P \parallel Q)=0.
+    $$
+
+    In general, the KL divergence is asymmetric.
+
+    $$
+    D_{\mathrm{KL}}(P \parallel Q) \neq D_{\mathrm{KL}}(Q \parallel P).
+    $$
+
+    Consequently, the KL divergence is not a mathematical distance metric.
+
+    #### Relationship Between Entropy, Cross-Entropy, and KL Divergence
+
+    The entropy of a discrete probability distribution $P$ measures its
+    inherent uncertainty.
+
+    $$
+    H(P)=-\sum_i P(x_i)\log P(x_i).
+    $$
+
+    The cross-entropy measures the expected logarithmic loss when using
+    distribution $Q$ to describe observations drawn from $P$.
+
+    $$
+    H(P,Q)=-\sum_i P(x_i)\log Q(x_i).
+    $$
+
+    The relationship between these quantities is
+
+    $$
+    \boxed{ D_{\mathrm{KL}}(P\parallel Q) = H(P,Q)-H(P) }
+    $$
+
+    Since the entropy $H(P)$ remains constant when the reference distribution
+    is fixed, minimizing the cross-entropy is equivalent to minimizing the
+    KL divergence with respect to the model distribution $Q$.
+
+    This relationship provides a mathematical justification for the widespread
+    use of cross-entropy as a loss function in machine learning.
+
 ## 5. Basic Graph Theory
 
 Graphs are widely used in machine learning for representing relationships between

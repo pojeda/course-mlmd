@@ -395,7 +395,7 @@ sequences using different seeds. How do the residue patterns change?
 
 ## 7. Variational Autoencoders
 
-A **Variational Autoencoder (VAE)** combines a probabilistic encoder and a decoder.
+A **Variational Autoencoder (VAE)** combines a probabilistic encoder and a decoder [arxiv:1312.6114](https://arxiv.org/pdf/1312.6114).
 Instead of assigning each input to a single latent vector, the encoder predicts a
 distribution of possible latent vectors, often described by a mean and a variance.
 A vector sampled from that distribution is passed to the decoder to reconstruct
