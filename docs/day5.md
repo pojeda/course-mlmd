@@ -1320,7 +1320,9 @@ of multiple possible conformations.
 
 Protein folding is often illustrated as motion over a free-energy landscape. Different
 conformations have different free energies, and stable or metastable conformational states
-may occupy distinct basins.
+may occupy distinct basins. This is a picture of a simple energy landscape:
+
+![Energy landscape](../images/ener_surf.png){: style="width: 600px;"}
 
 At thermal equilibrium, a conformational basin of lower free energy has a higher equilibrium population
 than one of higher free energy under the same conditions. The populations depend on temperature.
