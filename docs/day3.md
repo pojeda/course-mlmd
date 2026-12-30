@@ -4663,7 +4663,7 @@ was in the training data before treating a prediction as evidence of generalizat
 ## 8. Practical Example: The QM9 Dataset
 
 QM9 is a quantum-chemistry benchmark containing roughly 134,000 small organic
-molecules with properties calculated using density functional theory (DFT).
+molecules with properties calculated using density functional theory (DFT) [Sci. Data 1:140022 (2014).].
 This example predicts the energy of the highest occupied molecular orbital
 (HOMO) using Morgan-style fingerprints and a Random Forest. It provides a
 classical baseline; fingerprints do not explicitly describe 3D molecular geometry.

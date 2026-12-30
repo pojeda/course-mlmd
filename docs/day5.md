@@ -163,7 +163,37 @@ Condition: sequence, binding target, or structural motif
 
 Conditioning does not guarantee that an output satisfies every scientific requirement.
 Generated candidates still require structural validation, property assessment, and often
-experimental testing.
+experimental testing. 
+
+??? info "Advanced"
+    Both unconditional and conditional generative models can use random sampling
+    to introduce variability into the generation process. In many generative
+    architectures, a random vector $\mathbf{z}$ is sampled from a probability
+    distribution, such as a standard multivariate Gaussian distribution.
+
+    $$
+    \mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I}).
+    $$
+
+    In unconditional generation, the generator transforms this random input
+    into a new observation,
+
+    $$
+    \mathbf{x}=G_\theta(\mathbf{z}).
+    $$
+
+    In conditional generation, the generator also receives additional information
+    $\mathbf{c}$ that guides the generation process,
+
+    $$
+    \mathbf{x}=G_\theta(\mathbf{z},\mathbf{c}).
+    $$
+
+    The random input introduces diversity among the generated samples, while
+    the condition guides the model toward observations with desired
+    characteristics. For example, different random inputs combined with the
+    same target solubility may produce several distinct molecular candidates
+    with similar predicted solubilities.
 
 ### Chemical engineering applications and design constraints
 
