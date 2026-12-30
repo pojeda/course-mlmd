@@ -937,21 +937,67 @@ it does not change its internal geometry. Two important consequences follow:
 
     #### Example: Equivariance of Atomic Forces
 
-    Consider the same isolated molecule and suppose that the force acting
-    on a particular atom is
+    #### Example: Equivariance of Atomic Forces
+
+    Consider two atoms, $A$ and $B$, interacting through a harmonic
+    potential described by Hooke's law.
 
     $$
-    \mathbf{F}_i(\mathbf{x})=
+    E(\mathbf{x}) = \frac{1}{2}k\left(\|\mathbf{x}\|-r_0\right)^2,
+    $$
+
+    where $k$ is the force constant, $r_0$ is the equilibrium bond
+    distance, and $\mathbf{x}$ is the relative position vector between
+    the two atoms.
+
+    $$
+    \mathbf{x}=\mathbf{r}_B-\mathbf{r}_A.
+    $$
+
+    The force acting on atom $A$ is given by
+
+    $$
+    \mathbf{F}_A(\mathbf{x}) = k\left(\|\mathbf{x}\|-r_0\right) \frac{\mathbf{x}}{\|\mathbf{x}\|}.
+    $$
+
+    Suppose that the atomic coordinates are
+
+    $$
+    \mathbf{r}_A=
     \begin{bmatrix}
-    2\\
+    0\\
+    0\\
+    0
+    \end{bmatrix},
+    \qquad
+    \mathbf{r}_B=
+    \begin{bmatrix}
+    1.5\\
     0\\
     0
     \end{bmatrix}
-    \ \mathrm{eV/\mathring{A}}.
+    \ \mathrm{\mathring{A}}.
     $$
 
-    We rotate the entire molecule by $90^\circ$ around the $z$-axis using
-    the following rotation matrix.
+    The relative position vector is therefore
+
+    $$
+    \mathbf{x}=
+    \begin{bmatrix}
+    1.5\\
+    0\\
+    0
+    \end{bmatrix}
+    \ \mathrm{\mathring{A}}.
+    $$
+
+    We also define the following parameters.
+
+    $$
+    k=4\ \mathrm{eV/\mathring{A}^2}, \qquad r_0=1\ \mathrm{\mathring{A}}.
+    $$
+
+    We rotate the system by $90^\circ$ around the $z$-axis using
 
     $$
     R=
@@ -962,17 +1008,109 @@ it does not change its internal geometry. Two important consequences follow:
     \end{bmatrix}.
     $$
 
-    The force acting on the atom must rotate consistently with the
-    molecular structure.
+    To demonstrate rotational equivariance, we must verify that
 
     $$
-    \mathbf{F}_i(R\mathbf{x}) = R\mathbf{F}_i(\mathbf{x}).
+    \mathbf{F}_A(R\mathbf{x}) = R\mathbf{F}_A(\mathbf{x}).
     $$
 
-    Performing the matrix-vector multiplication gives
+    ##### Step 1. Rotate the input and then calculate the force
+
+    First, apply the rotation matrix to the relative position vector.
 
     $$
-    \mathbf{F}_i(R\mathbf{x})
+    R\mathbf{x} =
+    \begin{bmatrix}
+    0 & -1 & 0\\
+    1 & 0 & 0\\
+    0 & 0 & 1
+    \end{bmatrix}
+    \begin{bmatrix}
+    1.5\\
+    0\\
+    0
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+    0\\
+    1.5\\
+    0
+    \end{bmatrix}.
+    $$
+
+    The magnitude of the rotated vector is
+
+    $$
+    \|R\mathbf{x}\| = \sqrt{0^2+1.5^2+0^2} = 1.5.
+    $$
+
+    Now calculate the force using the rotated coordinates.
+
+    $$
+    \mathbf{F}_A(R\mathbf{x}) = k\left(\|R\mathbf{x}\|-r_0\right) \frac{R\mathbf{x}}{\|R\mathbf{x}\|}.
+    $$
+
+    Substituting the numerical values,
+
+    $$
+    \mathbf{F}_A(R\mathbf{x}) = 4(1.5-1) \frac{1}{1.5}
+    \begin{bmatrix}
+    0\\
+    1.5\\
+    0
+    \end{bmatrix}.
+    $$
+
+    Therefore,
+
+    $$
+    \boxed{
+    \mathbf{F}_A(R\mathbf{x})
+    =
+    \begin{bmatrix}
+    0\\
+    2\\
+    0
+    \end{bmatrix}
+    \ \mathrm{eV/\mathring{A}}
+    }
+    $$
+
+    ##### Step 2. Calculate the force and then rotate the result
+
+    First, calculate the force using the original coordinates.
+
+    $$
+    \mathbf{F}_A(\mathbf{x})
+    =
+    k\left(\|\mathbf{x}\|-r_0\right)
+    \frac{\mathbf{x}}{\|\mathbf{x}\|}.
+    $$
+
+    Substituting the numerical values,
+
+    $$
+    \mathbf{F}_A(\mathbf{x})
+    =
+    4(1.5-1)
+    \frac{1}{1.5}
+    \begin{bmatrix}
+    1.5\\
+    0\\
+    0
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+    2\\
+    0\\
+    0
+    \end{bmatrix}.
+    $$
+
+    Now apply the rotation matrix to the calculated force.
+
+    $$
+    R\mathbf{F}_A(\mathbf{x})
     =
     \begin{bmatrix}
     0 & -1 & 0\\
@@ -983,29 +1121,45 @@ it does not change its internal geometry. Two important consequences follow:
     2\\
     0\\
     0
-    \end{bmatrix}
+    \end{bmatrix}.
+    $$
+
+    Therefore,
+
+    $$
+    \boxed{
+    R\mathbf{F}_A(\mathbf{x})
     =
     \begin{bmatrix}
     0\\
     2\\
     0
     \end{bmatrix}
-    \ \mathrm{eV/\mathring{A}}.
+    \ \mathrm{eV/\mathring{A}}
+    }
     $$
 
-    The magnitude of the force remains unchanged,
+    ##### Step 3. Verify equivariance
+
+    Both procedures produce exactly the same result.
 
     $$
-    \|\mathbf{F}_i(R\mathbf{x})\| = \|\mathbf{F}_i(\mathbf{x})\| = 2\ \mathrm{eV/\mathring{A}},
+    \boxed{ \mathbf{F}_A(R\mathbf{x}) = R\mathbf{F}_A(\mathbf{x}) }
     $$
 
-    while its direction rotates by $90^\circ$, consistently with the
-    rotation of the molecule.
+    This demonstrates that the force is rotationally equivariant.
+    Rotating the atomic coordinates before calculating the force produces
+    the same result as calculating the force first and then rotating it.
 
-    The atomic force is therefore **equivariant under rotation**.
-    However, translating the entire isolated molecule leaves both the
-    magnitude and direction of the force unchanged, illustrating
-    **translation invariance**.
+    The fundamental reason is that rotation preserves interatomic distances,
+
+    $$
+    \|R\mathbf{x}\|=\|\mathbf{x}\|,
+    $$
+
+    while transforming the direction of the relative position vector.
+    Consequently, the magnitude of the force remains unchanged, and its
+    direction rotates consistently with the molecular structure.
 
 
 These distinctions are central in geometry-based molecular machine learning. Importantly,
