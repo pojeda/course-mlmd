@@ -287,7 +287,7 @@ distribution over possible next residues, samples one, and repeats. Real protein
 models typically use learned contextual representations and a vocabulary covering the 20 standard amino acids
 plus special tokens. The example below uses only four residues and considers only the preceding one.
 
-??? note "Example: a toy sequential amino-acid generator"
+??? note "Example: a basic sequential amino-acid generator"
 
     ```python
     import numpy as np
@@ -312,7 +312,7 @@ plus special tokens. The example below uses only four residues and considers onl
         )
         sequence.append(next_residue)
 
-    print("Generated toy sequence:", "".join(sequence))
+    print("Generated basic sequence:", "".join(sequence))
     ```
 
 This example is a **first-order Markov chain with hand-chosen probabilities**, not a
@@ -694,6 +694,14 @@ loss used in the next exercise.
 
 ??? note "Example: visualize progressive diffusion noise"
 
+    The objective of this exercise is to illustrate how the forward diffusion
+    process gradually transforms a structured dataset into approximately
+    Gaussian noise. Starting from two clearly separated clusters, we introduce
+    increasing levels of Gaussian noise while progressively reducing the
+    contribution of the original data. You can observe how the underlying
+    structure becomes increasingly difficult to distinguish as the noise
+    level increases.
+
     ```python
     import numpy as np
     import matplotlib.pyplot as plt
@@ -834,7 +842,7 @@ deliberately small and is **not** a molecular generator or an implementation of 
         ax.set_ylabel("y")
 
     plt.tight_layout()
-    plt.savefig("toy_learned_diffusion.png", dpi=300, bbox_inches="tight")
+    plt.savefig("basic_learned_diffusion.png", dpi=300, bbox_inches="tight")
     plt.show()
     ```
 
@@ -1850,7 +1858,7 @@ applications, consult their corresponding papers and official documentation.
     condition (for example, molecular identities and a protein sequence).
 
     It may learn to predict either the added noise or the clean coordinates.
-    These are related but distinct parameterizations. The toy diffusion
+    These are related but distinct parameterizations. The basic diffusion
     example uses noise prediction, whereas AlphaFold 3 predicts denoised
     atomic coordinates directly.
 
