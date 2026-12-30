@@ -165,7 +165,7 @@ Conditioning does not guarantee that an output satisfies every scientific requir
 Generated candidates still require structural validation, property assessment, and often
 experimental testing. 
 
-??? info "Advanced"
+??? info "Advanced Material"
     Both unconditional and conditional generative models can use random sampling
     to introduce variability into the generation process. In many generative
     architectures, a random vector $\mathbf{z}$ is sampled from a probability
@@ -202,11 +202,11 @@ catalysts, polymers, or porous materials with desired properties. For example, a
 might generate molecular structures conditioned on target solubility, selectivity, or
 transport characteristics. However, satisfying a predicted property target is not
 equivalent to identifying a practical engineering solution.
+The proposed candidates must
+undergo further evaluation through computational simulations, experimental
+validation, and engineering analysis to determine whether they satisfy the
+required performance, safety, synthesis, and process compatibility criteria.
 
-A useful design problem combines a target property with constraints such as
-chemical validity, process compatibility, safety, and synthesizability. Generative
-models propose candidates; separate physical calculations, experiments, and
-engineering assessments are needed to determine whether they meet the requirements.
 
 ## 4. Latent Variables and Learned Representations
 
@@ -218,6 +218,56 @@ Different latent vectors can lead to different outputs. For example, a molecular
 generator might map two nearby latent vectors to similar molecules, although this
 behavior is not guaranteed. The latent space is learned rather than defined as a list
 of physical properties, and individual dimensions need not have an obvious meaning.
+
+In Section 2, we drew random numbers from a Gaussian distribution. In Section 3,
+we used a random input to generate different samples, even when the condition
+stayed the same. In the generator shown there, this input is the
+**latent vector** $\mathbf{z}$. We call its components *latent* because we do not
+observe them directly in the molecular data.
+
+To visualize the idea, draw two independent numbers from a standard normal
+distribution and use them as the coordinates of a point on a plane.
+
+$$
+\mathbf{z} = (z_1, z_2),
+\qquad
+\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_2).
+$$
+
+The plane is a two-dimensional **latent space**. Each point gives the generator
+one possible input. For unconditional generation, we write
+$\mathbf{x} = G_\theta(\mathbf{z})$. For conditional generation, we also
+supply a condition $\mathbf{c}$ and write
+$\mathbf{x} = G_\theta(\mathbf{z}, \mathbf{c})$.
+
+??? note "Example: One Formula, Three Isomers"
+
+    Suppose we specify the molecular formula $\mathrm{C_3H_8O}$ as the condition.
+    The formula fixes the number of atoms of each element but leaves open how
+    they are connected. In the figure, changing $\mathbf{z}$ while keeping the
+    formula fixed gives three different structures.
+
+    ![Three points in a two-dimensional latent space map to propan-1-ol, propan-2-ol, and methoxyethane.](../images/latent-space.png)
+
+    Points A and B give alcohols with the hydroxyl group on different carbon atoms.
+    Point C gives an ether with the oxygen atom between two carbon atoms. These
+    assignments were chosen to illustrate the idea.
+
+    ### What Does the Model Learn?
+
+    In this example, we choose the Gaussian distribution in advance. During
+    training, a generator learns how to use the coordinates to produce molecular
+    structures. Neither axis has a prescribed chemical meaning. Nearby points may
+    produce similar molecules, but a small change in position can also change the
+    bonding pattern.
+
+    [Explore the interactive example](latent-space.html)
+
+    Keep the formula fixed and move the point from A to B. Then keep point B
+    fixed and switch to $\mathrm{C_4H_{10}O}$. Which change moves the hydroxyl
+    group, and which change adds a carbon atom? Select **Show regions** to see
+    why several different vectors can produce the same molecule in this example.
+
 
 ## 5. Training Generative Models with Likelihood
 
