@@ -937,8 +937,6 @@ it does not change its internal geometry. Two important consequences follow:
 
     #### Example: Equivariance of Atomic Forces
 
-    #### Example: Equivariance of Atomic Forces
-
     Consider two atoms, $A$ and $B$, interacting through a harmonic
     potential described by Hooke's law.
 
