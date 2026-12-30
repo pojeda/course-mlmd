@@ -321,6 +321,78 @@ produce validated biological sequences. Try changing one row of `transitions`
 (keeping its probabilities nonnegative and summing to one), and generate several
 sequences using different seeds. How do the residue patterns change?
 
+??? info "Advanced Material"
+
+    ### Markov Chains
+
+    A **Markov chain** is a stochastic process that describes how a system
+    transitions between different states according to a set of probabilities.
+    Markov chains provide a simple mathematical framework for understanding
+    sequential generation in autoregressive models.
+
+    Consider a sequence of random variables
+
+    $$
+    X_1, X_2, X_3, \ldots, X_T,
+    $$
+
+    where each variable represents the state of a system at a particular step.
+    For example, in molecular applications, each state could represent an amino
+    acid in a protein sequence or a token in a SMILES representation.
+
+    #### The Markov Property
+
+    A first-order Markov chain assumes that the probability of the next state
+    depends only on the current state. This assumption is known as the
+    **Markov property**.
+
+    $$
+    P(X_{t+1} \mid X_t, X_{t-1}, \ldots, X_1)
+    =
+    P(X_{t+1} \mid X_t).
+    $$
+
+    Consequently, once the current state is known, previous states provide
+    no additional information about the probability of the next state.
+
+    #### Transition Probability Matrix
+
+    For a system containing $N$ possible states, the transition probabilities
+    can be organized into a matrix $\mathbf{P}$.
+
+    $$
+    \mathbf{P} =
+    \begin{bmatrix}
+    p_{11} & p_{12} & \cdots & p_{1N} \\
+    p_{21} & p_{22} & \cdots & p_{2N} \\
+    \vdots & \vdots & \ddots & \vdots \\
+    p_{N1} & p_{N2} & \cdots & p_{NN}
+    \end{bmatrix},
+    $$
+
+    where each element represents the probability of transitioning from
+    state $i$ to state $j$.
+
+    $$
+    p_{ij} = P(X_{t+1}=j \mid X_t=i).
+    $$
+
+    For a time-homogeneous Markov chain, these transition probabilities
+    remain constant throughout the generation process.
+
+    Each probability must satisfy
+
+    $$
+    0 \leq p_{ij} \leq 1,
+    $$
+
+    and each row of the transition matrix must sum to one.
+
+    $$
+    \sum_{j=1}^{N} p_{ij} = 1.
+    $$
+
+
 ## 7. Variational Autoencoders
 
 A **Variational Autoencoder (VAE)** combines a probabilistic encoder and a decoder.
@@ -348,6 +420,212 @@ Generation: random z -------------------------> decoder --> new candidate
 
 VAEs have been explored for molecular generation using continuous latent representations
 of molecules and molecular structures.
+
+??? info "Advanced Material"
+
+    ### 7.1 Mathematical Formulation of Variational Autoencoders
+
+    A Variational Autoencoder consists of two neural networks, an encoder and
+    a decoder, with trainable parameters $\phi$ and $\theta$, respectively.
+
+    #### Encoder
+
+    Given an input vector $\mathbf{x}$ representing a molecule, the encoder
+    estimates a probability distribution over the latent variables
+    $\mathbf{z}$. This distribution is commonly approximated by a multivariate
+    Gaussian distribution with a diagonal covariance matrix.
+
+    $$
+    q_{\phi}(\mathbf{z}\mid\mathbf{x})
+    =
+    \mathcal{N}\left(
+    \boldsymbol{\mu},
+    \operatorname{diag}(\boldsymbol{\sigma}^2)
+    \right).
+    $$
+
+    The encoder produces two vectors,
+
+    $$
+    \boldsymbol{\mu}=f_{\phi}^{(\mu)}(\mathbf{x}),
+    $$
+
+    $$
+    \boldsymbol{\sigma}^2=f_{\phi}^{(\sigma^2)}(\mathbf{x}),
+    $$
+
+    representing the mean and variance of each latent dimension.
+
+    In practice, the encoder typically predicts the logarithm of the variance
+    for numerical stability.
+
+    #### Sampling and the Reparameterization Trick
+
+    To generate a latent vector from the distribution predicted by the encoder,
+    we first sample a random vector from a standard Gaussian distribution.
+
+    $$
+    \boldsymbol{\epsilon}
+    \sim
+    \mathcal{N}(\mathbf{0},\mathbf{I}).
+    $$
+
+    The latent vector is then calculated as
+
+    $$
+    \mathbf{z}
+    =
+    \boldsymbol{\mu}
+    +
+    \boldsymbol{\sigma}
+    \odot
+    \boldsymbol{\epsilon},
+    $$
+
+    where $\odot$ denotes element-wise multiplication and
+    $\boldsymbol{\sigma}$ is the vector of standard deviations.
+
+    This procedure is known as the **reparameterization trick**. It separates
+    the random sampling operation from the trainable parameters, allowing
+    gradients to propagate through the encoder during backpropagation.
+
+    #### Decoder
+
+    The decoder receives the sampled latent vector $\mathbf{z}$ and estimates
+    the probability distribution of the original input.
+
+    $$
+    p_{\theta}(\mathbf{x}\mid\mathbf{z}).
+    $$
+
+    A reconstruction of the input can be obtained from the decoder output,
+    which we represent schematically as
+
+    $$
+    \hat{\mathbf{x}}=g_{\theta}(\mathbf{z}).
+    $$
+
+    The objective is to reconstruct the original molecular representation
+    as accurately as possible while maintaining a latent space suitable
+    for generating new samples.
+
+    #### Loss Function
+
+    The VAE loss function consists of two contributions, the reconstruction
+    loss and the regularization loss.
+
+    $$
+    \mathcal{L}_{\mathrm{VAE}}
+    =
+    \mathcal{L}_{\mathrm{reconstruction}}
+    +
+    \mathcal{L}_{\mathrm{KL}}.
+    $$
+
+    **Reconstruction loss**
+
+    The reconstruction loss measures how accurately the decoder reconstructs
+    the original input.
+
+    $$
+    \mathcal{L}_{\mathrm{reconstruction}} = -\mathbb{E}_{q_{\phi}(\mathbf{z}\mid\mathbf{x})}
+    \left[ \log p_{\theta}(\mathbf{x}\mid\mathbf{z}) \right].
+    $$
+
+    For continuous molecular descriptors, a Gaussian decoder with fixed
+    variance leads to a reconstruction loss proportional to the squared
+    error, up to an additive constant.
+
+    $$
+    \mathcal{L}_{\mathrm{MSE}}
+    = \frac{1}{D} \sum_{i=1}^{D} (x_i-\hat{x}_i)^2,
+    $$
+
+    where $D$ is the number of input features.
+
+    For binary molecular fingerprints, a Bernoulli decoder can be used
+    with a binary cross-entropy reconstruction loss.
+
+    **Regularization loss**
+
+    The Kullback–Leibler (KL) divergence measures how much the latent
+    distribution predicted by the encoder differs from a reference
+    distribution, usually a standard multivariate Gaussian.
+
+    $$
+    p(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I}).
+    $$
+
+    The regularization term is defined as
+
+    $$
+    \mathcal{L}_{\mathrm{KL}} = D_{\mathrm{KL}}
+    \left( q_{\phi}(\mathbf{z}\mid\mathbf{x}) \parallel p(\mathbf{z}) \right).
+    $$
+
+    For a Gaussian encoder with diagonal covariance and a standard
+    Gaussian prior, this expression has an analytical solution.
+
+    $$
+    \mathcal{L}_{\mathrm{KL}} = \frac{1}{2} \sum_{j=1}^{d} \left( \mu_j^2
+    + \sigma_j^2 - \log\sigma_j^2 - 1 \right),
+    $$
+
+    where $d$ is the dimensionality of the latent space.
+
+    This term encourages the latent distributions to remain close to the
+    prior, making it easier to generate new observations by sampling
+    from the latent space.
+
+    #### Evidence Lower Bound (ELBO)
+
+    Combining both contributions gives the Evidence Lower Bound (ELBO).
+
+    $$
+    \mathrm{ELBO} = \mathbb{E}_{q_{\phi}(\mathbf{z}\mid\mathbf{x})} \left[
+    \log p_{\theta}(\mathbf{x}\mid\mathbf{z}) \right]
+    - D_{\mathrm{KL}} \left( q_{\phi}(\mathbf{z}\mid\mathbf{x}) \parallel
+    p(\mathbf{z}) \right).
+    $$
+
+    The ELBO provides a lower bound on the logarithm of the probability
+    density or probability mass assigned to the observed data.
+
+    $$
+    \log p_{\theta}(\mathbf{x}) \geq \mathrm{ELBO}.
+    $$
+
+    Training a VAE consists of maximizing the ELBO or, equivalently,
+    minimizing its negative.
+
+    $$
+    \boxed{ \mathcal{L}_{\mathrm{VAE}} = -\mathrm{ELBO} }
+    $$
+
+    Both the encoder and decoder parameters are optimized through
+    backpropagation.
+
+    #### Generating New Molecules
+
+    Once the VAE has been trained, new molecular representations can
+    be generated without providing an input molecule to the encoder.
+
+    A random latent vector is sampled directly from the prior distribution,
+
+    $$
+    \mathbf{z} \sim \mathcal{N}(\mathbf{0},\mathbf{I}),
+    $$
+
+    and passed through the trained decoder,
+
+    $$
+    \mathbf{x}_{\mathrm{new}} \sim p_{\theta}(\mathbf{x}\mid\mathbf{z}).
+    $$
+
+    Repeating this procedure with different latent vectors allows the
+    model to generate diverse molecular candidates. The chemical validity
+    and physical properties of the generated structures must subsequently
+    be evaluated.
 
 ## 8. Generative Adversarial Networks
 
