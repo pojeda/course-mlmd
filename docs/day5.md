@@ -1320,7 +1320,7 @@ of multiple possible conformations.
 
 Protein folding is often illustrated as motion over a free-energy landscape. Different
 conformations have different free energies, and stable or metastable conformational states
-may occupy distinct basins. This is a picture of a simple energy landscape:
+may occupy distinct basins.
 
 ![Energy landscape](../images/ener_surf.png){: style="width: 600px;"}
 
