@@ -1320,7 +1320,7 @@ of multiple possible conformations.
 
 Protein folding is often illustrated as motion over a free-energy landscape. Different
 conformations have different free energies, and stable or metastable conformational states
-may occupy distinct basins.
+may occupy distinct basins [Science, 338, 1042-1046 (2012)].
 
 ![Energy landscape](../images/ener_surf.png){: style="width: 600px;"}
 
@@ -1340,17 +1340,18 @@ atomic structures. The three versions illustrate different ways of approaching t
 same general problem: determining how specified molecular components are arranged
 in three dimensions.
 
-### AlphaFold 1 (CASP13 in 2018, paper in 2020): Learning residue-level geometry
+### AlphaFold 1: Learning residue-level geometry
 
-AlphaFold 1 achieved a major advance in the CASP13 protein-structure prediction
+AlphaFold 1 [Proteins, 87, 1141-1148 (2019); Nature, 577, 706-710 (2020)] achieved a major 
+advance in the CASP13 protein-structure prediction
 assessment. It predicted distributions over distances between pairs of residues
 (**distograms**). These predictions were converted into restraints or potentials
 used to optimize a three-dimensional protein structure. Predicting probabilities
 for distances is not the same as learning to sample complete structures.
 
-### AlphaFold 2 (2021): Direct structure prediction
+### AlphaFold 2: Direct structure prediction
 
-AlphaFold 2 introduced the **Evoformer**, which processes multiple sequence
+AlphaFold 2 [Nature, 596, 583-589 (2021)] introduced the **Evoformer**, which processes multiple sequence
 alignments (MSAs) and representations of residue pairs. An MSA aligns related
 protein sequences; patterns of correlated changes in these sequences can provide
 clues about residues that interact in the folded protein.
@@ -1375,9 +1376,9 @@ Sequence + MSA + optional templates
 AlphaFold 2 is primarily a structure predictor. Recycling refines a prediction,
 but it is not the learned denoising process used by a diffusion generator.
 
-### AlphaFold 3 (2024): Conditional generative structure prediction
+### AlphaFold 3: Conditional generative structure prediction
 
-AlphaFold 3 extends structure prediction to complexes containing proteins, nucleic
+AlphaFold 3 [Nature, 630, 493-500 (2024)] extends structure prediction to complexes containing proteins, nucleic
 acids, small molecules, ions, and modified residues. Its two major architectural
 changes are the **Pairformer** and a **diffusion module** that directly generates
 atomic coordinates.
