@@ -1349,6 +1349,26 @@ assessment. It predicted distributions over distances between pairs of residues
 used to optimize a three-dimensional protein structure. Predicting probabilities
 for distances is not the same as learning to sample complete structures.
 
+One of the major advances following AlphaFold 1 was the introduction of
+Transformer-based architectures. AlphaFold 2 introduced the Evoformer, while
+AlphaFold 3 further developed this approach through the Pairformer and
+the incorporation of a generative diffusion model.
+
+#### Transformers
+
+A **Transformer** is a neural network architecture introduced by Vaswani et al.
+[Adv. Neural Inf. Process. Syst., 30, 5998–6008(2017)] that uses 
+a mechanism called **self-attention** to learn relationships
+between different elements of an input sequence. Unlike recurrent neural networks
+(RNNs), Transformers can process multiple sequence positions in parallel without
+requiring a sequentially updated hidden state. Self-attention allows each element
+to assign different weights to other elements according to their relevance.
+This makes Transformers particularly useful for capturing long-range dependencies.
+For example, in protein structure prediction, two amino acid residues that are
+far apart in the sequence may be close together in three-dimensional space.
+Transformer-based architectures, such as the Evoformer in AlphaFold 2 and the
+Pairformer in AlphaFold 3, help capture these relationships.
+
 ### AlphaFold 2: Direct structure prediction
 
 AlphaFold 2 [Nature, 596, 583-589 (2021)] introduced the **Evoformer**, which processes multiple sequence
