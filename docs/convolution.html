@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D convolution • A 4 × 4 kernel in motion</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #143144;
+    --sub: #466175;
+    --edge: #d7e3e7;
+    --teal: #006d62;
+    --teal-dark: #00554d;
+    --violet: #59429b;
+    --mark: #e87517;
+    --paper: #f3f7f8;
+    --gap: 3px;
+  }
+  * { box-sizing: border-box }
+  html { background:var(--paper); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif }
+  body, h1, h2, h3, p, figure { margin:0 }
+  body { min-width:280px }
+  button, select, input, summary { color:inherit; font:inherit; cursor:pointer }
+  button, select {
+    border:1px solid #c9d8de; border-radius:9px; background:white;
+    font-weight:620; font-size:15px; line-height:1.2; min-height:40px;
+  }
+  button { display:inline-flex; justify-content:center; align-items:center; gap:8px; padding:8px 13px }
+  button:hover:not(:disabled), select:hover { background-color:#f1faf8; border-color:#6c9e9a }
+  button:active:not(:disabled) { transform:translateY(1px) }
+  button:disabled { opacity:.34; cursor:default }
+  button, select, label, input, summary { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+  :focus-visible { outline:3px solid #1274c0; outline-offset:3px }
+  [hidden] { display:none !important }
+  svg { display:block; flex:none }
+  .ico { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linejoin:round; stroke-linecap:round }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  main { width:min(100%,1200px); margin:auto; padding:clamp(16px,2.7vw,34px) clamp(14px,3vw,36px) 25px }
+  header { display:flex; gap:18px; align-items:center; justify-content:space-between; margin-bottom:22px }
+  h1 { font-size:clamp(30px,3.55vw,45px); letter-spacing:-.046em; font-weight:730; line-height:1.14 }
+  header p { margin-top:8px; font-size:clamp(15px,1.43vw,17px); color:var(--sub) }
+  #full { flex-shrink:0; color:var(--sub); background:transparent; border-color:transparent }
+  #full:hover { background:white }
+  .board { background:white; border:1px solid var(--edge); border-radius:19px; box-shadow:0 6px 26px #16374507 }
+  .toolbar {
+    display:flex; gap:clamp(12px,1.75vw,24px); align-items:center;
+    padding:16px clamp(18px,2.6vw,32px); border-bottom:1px solid var(--edge);
+    font-size:15px; font-weight:570; font-variant-numeric:tabular-nums;
+  }
+  .transport, .rate, .scrubber, .loop { display:flex; align-items:center }
+  .transport { gap:6px; flex:none }
+  .transport button { width:40px; padding:0 }
+  .transport #toggle { min-width:106px; color:white; background:var(--teal); border-color:var(--teal) }
+  #toggle:hover { background:var(--teal-dark) }
+  .scrubber { flex:1; gap:14px; min-width:0 }
+  #counter { flex-shrink:0; white-space:nowrap; min-width:105px }
+  #counter span { color:var(--sub); font-weight:450 }
+  #frame { margin:0; flex:1; min-width:50px; width:100%; height:34px; appearance:none; background:transparent; --progress:0% }
+  #frame::-webkit-slider-runnable-track {
+    height:6px; border-radius:6px; background:linear-gradient(to right,var(--teal) var(--progress),#dce7ea var(--progress));
+  }
+  #frame::-moz-range-track { height:6px; border-radius:6px; background:#dce7ea }
+  #frame::-moz-range-progress { height:6px; border-radius:6px; background:var(--teal) }
+  #frame::-webkit-slider-thumb {
+    appearance:none; width:17px; height:17px; border-radius:50%; background:var(--teal);
+    border:2px solid white; box-shadow:0 0 0 1px #0e625745,0 1px 3px #15324a26; margin-top:-5.5px;
+  }
+  #frame::-moz-range-thumb { width:14px; height:14px; border:2px solid white; border-radius:50%; background:var(--teal) }
+  .rate, .loop { gap:9px; white-space:nowrap; color:var(--sub) }
+  .pick { position:relative; display:block; color:var(--ink) }
+  select { appearance:none; padding:0 34px 0 12px; width:100%; min-width:0; font-variant-numeric:tabular-nums }
+  .pick svg { width:16px; height:16px; position:absolute; top:50%; right:10px; transform:translateY(-50%); pointer-events:none }
+  .loop input { appearance:none; flex:none; margin:0; width:36px; height:21px; background:#748996; padding:3px; border-radius:22px }
+  .loop input::before { content:""; display:block; height:15px; width:15px; border-radius:50%; background:white }
+  .loop input:checked { background:var(--teal) }
+  .loop input:checked::before { transform:translateX(15px) }
+  .flow {
+    display:grid; grid-template-columns: minmax(0,1fr) 8.5% minmax(0,.68fr) 8.5% minmax(0,1fr);
+    padding:24px clamp(18px,3vw,40px) 21px; align-items:stretch;
+  }
+  .pane { min-width:0; display:grid; grid-template-rows:auto 1fr auto; gap:16px }
+  .pane h2 { display:flex; align-items:baseline; gap:7px; justify-content:space-between; font-size:clamp(17px,1.72vw,21px); letter-spacing:-.025em; font-weight:690 }
+  .size { color:var(--sub); font-size:clamp(13px,1.32vw,16px); font-weight:540; letter-spacing:0; white-space:nowrap }
+  .matrix {
+    width:100%; aspect-ratio:1; position:relative; align-self:center;
+    display:grid; grid-template-columns:repeat(var(--n),1fr); grid-auto-rows:1fr;
+    font-variant-numeric:tabular-nums; isolation:isolate; user-select:none;
+  }
+  .cell {
+    display:grid; place-items:center; margin:calc(var(--gap)/2); line-height:1;
+    border-radius:clamp(3px,.41vw,5px); font-weight:610; font-size:clamp(12px,1.35vw,16px);
+    min-width:0;
+  }
+  #inputGrid { --n:10 }
+  #inputGrid .cell { background:var(--shade); color:var(--number); font-weight:510 }
+  #inputGrid .active { font-weight:800 }
+  #window {
+    position:absolute; top:0; left:0; width:40%; height:40%; z-index:2;
+    border-radius:7px; outline:3px solid var(--mark); outline-offset:-1px;
+    box-shadow:0 0 0 3px white,inset 0 0 0 3px white; pointer-events:none;
+  }
+  #window.slide { transition:transform var(--duration,120ms) cubic-bezier(.15,.55,.3,1) }
+  .operator {
+    align-self:center; color:#526e80; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; font-size:clamp(12px,1.2vw,14px); gap:5px; font-weight:530; line-height:1.2;
+  }
+  .operator svg { width:52%; height:22px }
+  .kernel-body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(10px,1.24vw,17px); align-self:center; width:100%; min-width:0 }
+  .kernel-body .pick { width:100% }
+  #kernelGrid { --n:4; --gap:4px; max-width:202px }
+  #kernelGrid .cell { font-size:clamp(16px,1.82vw,22px); border-radius:7px; font-weight:670 }
+  #kernelGrid .fraction { font-size:clamp(13px,1.54vw,18px) }
+  .positive { background:#daf2ea; color:#006450 }
+  .negative { background:#ece7fb; color:#523891 }
+  .calc { text-align:center; font-size:clamp(13px,1.22vw,15px); line-height:1.35; color:var(--sub) }
+  #sumText { display:flex; gap:.3em; justify-content:center; align-items:baseline; font-size:clamp(20px,2.06vw,25px); letter-spacing:-.025em; color:var(--ink); font-weight:580; font-variant-numeric:tabular-nums; white-space:nowrap; margin-top:3px }
+  #sumText strong { color:#a94700 }
+  #sumText .pos { color:var(--teal) }
+  #sumText .neg { color:var(--violet) }
+  .note { line-height:1.4; font-size:clamp(13px,1.28vw,15px); color:var(--sub); text-align:center; font-variant-numeric:tabular-nums; align-self:center }
+  .note b { font-weight:620; color:var(--ink) }
+  .marker { display:inline-block; width:.9em; height:.9em; vertical-align:-.05em; margin-right:6px; border:2px solid var(--mark); border-radius:3px }
+  #outputGrid { --gap:4px }
+  #outputGrid .cell {
+    border:0; padding:0; min-height:0; overflow:visible; background:#eef3f6; color:#9cb2be; position:relative;
+    font-size:clamp(13px,1.54vw,19px); line-height:1; font-weight:620;
+  }
+  #outputGrid .done { background:var(--shade); color:var(--number) }
+  #outputGrid .current {
+    color:#8d3c00; font-weight:780; background:#fff0d6; outline:3px solid var(--mark); outline-offset:-1px;
+  }
+  #outputGrid .cell:hover, #outputGrid .cell:focus-visible { box-shadow:0 0 0 2px var(--ink); z-index:1 }
+  #outputGrid .cell:focus-visible { outline-offset:2px }
+  #outputGrid .decimal { font-size:clamp(11px,1.22vw,15px); letter-spacing:-.03em }
+  #outputGrid[data-size="4"] .cell, #outputGrid[data-size="3"] .cell { font-size:clamp(19px,2.2vw,27px) }
+  .settings {
+    display:flex; align-items:center; justify-content:space-between; gap:15px; padding:15px clamp(18px,2.6vw,32px);
+    border-top:1px solid var(--edge); background:#f9fbfc; border-radius:0 0 18px 18px; font-size:15px;
+  }
+  .stride { display:flex; align-items:center; gap:10px; font-weight:600 }
+  .stride [role=group] { display:inline-flex; align-items:stretch }
+  .stride button { border-radius:0; min-width:39px; min-height:36px; padding:5px 10px; margin-left:-1px; color:var(--sub) }
+  .stride button:first-child { border-radius:8px 0 0 8px; margin:0 }
+  .stride button:last-child { border-radius:0 8px 8px 0 }
+  .stride button[aria-pressed=true] { border-color:#137d71; background:#dcf4ec; color:#005c50; z-index:1 }
+  .stride button:focus-visible { z-index:2 }
+  #sizeRule { color:var(--sub); text-align:center; line-height:1.45 }
+  #sizeRule b { display:inline-block; color:var(--ink); font-weight:580; font-variant-numeric:tabular-nums }
+  #detailToggle { flex:none; font-size:14px; padding:8px 12px; color:var(--teal) }
+  #detailToggle svg { width:17px; height:17px }
+  #detailToggle[aria-expanded=true] svg { transform:rotate(180deg) }
+  .details { border-top:1px solid var(--edge); padding:22px clamp(18px,3vw,40px) 24px }
+  .details h3 { font-size:20px; letter-spacing:-.016em; margin-bottom:5px }
+  .details p { color:var(--sub); font-size:15px }
+  .worked { display:grid; gap:6px; margin:17px 0; grid-template-columns:repeat(4, minmax(0,1fr)) .85fr; text-align:center; align-items:stretch; font-variant-numeric:tabular-nums }
+  .term, .rowtotal { display:flex; align-items:center; justify-content:center; padding:10px 0; border-radius:6px; gap:.4em; font-size:clamp(14px,1.45vw,18px); white-space:nowrap }
+  .term strong, .rowtotal { font-weight:670 }
+  .rowtotal { background:#edf2f5; color:var(--ink) }
+  .colname { font-size:14px; color:var(--sub); font-weight:580; padding:3px }
+  .details #total { font-size:clamp(16px,1.85vw,22px); color:var(--ink); font-variant-numeric:tabular-nums; font-weight:590; text-align:right }
+  #total strong { color:#a94700 }
+  footer { margin:16px 3px 4px; color:var(--sub); font-size:15px }
+  footer p { margin:6px 0 }
+  footer b { color:var(--ink) }
+  footer summary { display:flex; align-items:center; gap:7px; color:var(--ink); font-weight:600; width:fit-content; list-style:none; padding:5px 0 }
+  footer summary::-webkit-details-marker { display:none }
+  footer svg { width:17px; height:17px }
+  footer details[open] svg { transform:rotate(180deg) }
+  footer details p { max-width:1000px; margin-top:8px }
+  kbd { display:inline-block; padding:0 .32em; font:inherit; background:white; border:1px solid #cddbe0; border-radius:5px }
+  :fullscreen { overflow:auto }
+  :fullscreen main { width:min(100%,1320px) }
+  @media(min-width:1000px) and (max-height:780px){
+    main { padding-top:16px; padding-bottom:12px }
+    h1 { font-size:36px }
+    header { margin-bottom:14px }
+    .toolbar, .settings { padding-block:11px }
+    .flow { padding-block:17px }
+    .pane { gap:10px }
+    footer { margin-top:10px }
+  }
+  @media(max-width:955px){
+    main { padding-inline:16px }
+    .toolbar { gap:13px; padding:12px 17px }
+    .transport { gap:4px }
+    .transport #toggle { min-width:94px }
+    .transport button { width:36px }
+    .rate, .loop { gap:6px }
+    .scrubber { gap:8px }
+    .flow { padding:18px 20px; grid-template-columns:minmax(0,1fr) 7% minmax(0,.71fr) 7% minmax(0,1fr) }
+    .pane { gap:11px }
+    .operator span { display:none }
+    .operator svg { width:62% }
+    .settings { gap:10px; font-size:14px; padding:12px 17px }
+    .pick select { font-size:14px; padding-left:9px; padding-right:24px }
+    .pick svg { right:6px }
+    #outputGrid { --gap:3px }
+    #kernelGrid { max-width:160px }
+    #full span { display:none }
+    :root { --gap:2px }
+    #window { outline-width:2px; box-shadow:0 0 0 2px white,inset 0 0 0 2px white }
+    #outputGrid .current { outline-width:2px }
+  }
+  @media(max-width:795px){
+    .toolbar { display:grid; grid-template-columns:1fr auto auto; column-gap:16px; row-gap:3px; padding:10px 15px 6px }
+    .scrubber { grid-row:2; grid-column:1/-1 }
+    .settings { display:grid; grid-template-columns:1fr auto; gap:10px }
+    #sizeRule { grid-row:2; grid-column:1/-1 }
+    #kernelGrid { max-width:130px }
+    .kernel-body { gap:7px }
+    .pane h2 { font-size:16px }
+    .note { font-size:12px }
+    #sumText { font-size:18px; gap:.2em }
+    .flow { padding-inline:13px; grid-template-columns:minmax(0,1fr) 5.5% minmax(0,.74fr) 5.5% minmax(0,1fr) }
+    #outputGrid .decimal { font-size:11px }
+    .pick select { font-size:13px }
+    .pick svg { width:14px; right:6px }
+    .term { font-size:13px }
+  }
+  @media(max-width:690px){
+    main { max-width:540px; padding:16px 11px }
+    header { align-items:flex-start; margin:0 4px 14px; position:relative }
+    header p { font-size:14px; line-height:1.4; margin-top:5px }
+    #full { position:absolute; right:0; top:-3px; padding:6px; min-height:36px }
+    h1 { font-size:29px; padding-right:34px }
+    .toolbar { gap:3px 7px; padding:10px 11px 5px }
+    .transport { gap:4px }
+    .transport button { width:35px; min-height:36px }
+    .transport #toggle { min-width:80px; gap:5px; font-size:14px }
+    .transport .ico { width:17px; height:17px }
+    .rate, .loop { gap:5px; font-size:13px }
+    .rate > span:first-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .rate select { height:36px; min-height:36px; font-size:14px; padding-left:7px; padding-right:19px }
+    .rate .pick svg { right:4px; width:13px }
+    .loop { flex-direction:column-reverse; gap:0; font-size:11px }
+    .loop input { width:32px; height:19px }
+    .loop input:checked::before { transform:translateX(13px) }
+    .loop input::before { width:13px; height:13px }
+    .scrubber { font-size:14px; gap:4px }
+    #counter { min-width:102px }
+    .flow { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); padding:13px; align-items:start; gap:16px }
+    .operator { display:none }
+    .pane { gap:8px; width:100%; grid-template-rows:auto auto auto }
+    .pane h2 { justify-content:center; gap:7px }
+    .pane h2 .size { font-size:13px }
+    .input { grid-column:1/-1; margin:auto; width:min(100%,296px) }
+    .input h2 { justify-content:space-between }
+    #inputGrid .cell { font-size:14px }
+    .kernel-body { gap:8px }
+    #kernelGrid { max-width:none; --gap:3px }
+    #kernelGrid .cell { font-size:16px; border-radius:5px }
+    .kernel-body .pick { order:1 }
+    .kernel-body select { min-height:34px; height:34px; font-size:13px; padding-left:7px }
+    .kernel-body .calc { order:2; font-size:12px }
+    .kernel .note { display:none }
+    #outputGrid { --gap:2px }
+    #outputGrid .cell { font-size:clamp(11px,3.2vw,15px); letter-spacing:-.036em; border-radius:3px }
+    #outputGrid .decimal { font-size:clamp(10px,2.7vw,13px); letter-spacing:-.052em }
+    .output .note { line-height:1.6 }
+    .output { align-self:start }
+    .output .note b { display:block }
+    .output .note .sep { display:none }
+    .settings { padding:11px; gap:8px; font-size:13px }
+    .stride { gap:7px }
+    .stride button { min-width:32px; padding-inline:7px }
+    #detailToggle { font-size:13px; padding-inline:8px; gap:4px; min-height:36px }
+    .worked { gap:4px; margin:10px 0 }
+    .details { padding:14px 10px }
+    .details h3 { font-size:17px }
+    .details p, footer { font-size:14px }
+    .colname { padding:3px 0; font-size:11px }
+    .term { flex-direction:column; gap:1px; padding:6px 0; font-size:clamp(11px,2.85vw,14px) }
+    .term b { font-size:14px }
+    .rowtotal { font-size:14px }
+    #total { text-align:left !important }
+    .keyboard { display:none }
+  }
+  @media(max-width:395px){
+    main { padding-inline:7px }
+    .toolbar { padding-inline:8px }
+    .transport button { width:32px }
+    .transport #toggle { min-width:69px; font-size:13px }
+    .transport { gap:3px }
+    .flow { gap:13px 10px; padding-inline:9px }
+    .pane h2 { font-size:14px; gap:6px }
+    .pane h2 .size { font-size:12px }
+    .input { width:min(100%,269px) }
+    .kernel-body select { font-size:12px; padding-left:5px; padding-right:15px }
+    .kernel-body .pick svg { width:12px; right:4px }
+    #outputGrid .cell { font-size:11px }
+    #outputGrid .decimal { font-size:clamp(9px,2.68vw,11px); letter-spacing:-.07em }
+    #kernelGrid .cell { font-size:15px }
+    .settings { padding:10px 7px; font-size:12px }
+    #detailToggle { font-size:12px; padding-inline:5px; gap:3px }
+    .stride button { min-width:29px }
+    #sumText { gap:.15em; font-size:17px }
+    h1 { font-size:26px }
+  }
+  @media(max-width:365px){
+    #full { padding-inline:4px }
+    h1 { font-size:clamp(22px,6.6vw,24px); padding-top:2px }
+    .toolbar { column-gap:5px }
+    .rate select { width:80px; font-size:13px; padding-left:5px; padding-right:16px }
+    .transport button { width:30px }
+    .transport #toggle { min-width:64px }
+    .transport #toggle svg { display:none }
+    #kernelGrid .cell { font-size:14px }
+    #kernelGrid .fraction { font-size:12px }
+    .kernel-body select { font-size:11px; padding-inline:3px 14px }
+    .settings { gap:6px; padding-inline:7px }
+    #detailToggle { padding-inline:6px; gap:0 }
+    .stride { gap:4px }
+    .stride button { min-width:27px }
+    .kernel-body .calc { font-size:11px }
+    #sumText { font-size:15px }
+    #outputGrid { --gap:1.5px }
+    #outputGrid .cell { font-size:10px }
+    #outputGrid .decimal { font-size:9px }
+    #outputGrid .current { outline-offset:0 }
+  }
+  @media(max-width:319px){
+    #first { display:none }
+    .settings { grid-template-columns:1fr; justify-items:center }
+    .flow { gap:10px 6px; padding-inline:7px }
+    .kernel-body select { font-size:10px }
+  }
+  @media(prefers-reduced-motion:reduce){
+    #window.slide { transition:none }
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 48 24"><path d="M2 12h42m-8-8 8 8-8 8"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="contract" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.5v15L19 12Z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+</svg>
+<main>
+<header>
+  <div>
+    <h1>2D convolution in motion</h1>
+    <p>A 4 × 4 kernel slides across a simulated concentration field. Each window produces one output value.</p>
+  </div>
+  <button id="full" aria-label="Full screen" title="Full screen" hidden>
+    <svg class="ico" aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span>
+  </button>
+</header>
+<noscript>Enable JavaScript in your browser to run the animation.</noscript>
+<section class="board" aria-label="Convolution animation">
+  <div class="toolbar" role="group" aria-label="Playback controls">
+    <div class="transport">
+      <button id="toggle" aria-keyshortcuts="Space" title="Play or pause (space bar)">
+        <svg class="ico" aria-hidden="true"><use href="#pause"/></svg><span>Pause</span>
+      </button>
+      <button id="first" title="Return to the first frame" aria-label="Return to the first frame">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>
+      </button>
+      <button id="prev" title="Previous frame (left arrow)" aria-label="Previous frame" aria-keyshortcuts="ArrowLeft">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z" fill="currentColor"/></svg>
+      </button>
+      <button id="next" title="Next frame (right arrow)" aria-label="Next frame" aria-keyshortcuts="ArrowRight">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <label class="scrubber">
+      <span id="counter">Frame <b id="frameNumber">1</b> <span>of <span id="frameCount">49</span></span></span>
+      <input id="frame" type="range" min="1" max="49" value="1" step="1" aria-label="Animation frame">
+    </label>
+    <label class="rate"><span>Speed</span>
+      <span class="pick">
+        <select id="speed" aria-label="Speed in frames per second" title="Playback speed in frames per second">
+          <option value=".25">0.25 fps</option>
+          <option value=".5">0.5 fps</option>
+          <option value="1">1 fps</option>
+          <option value="2" selected>2 fps</option>
+          <option value="4">4 fps</option>
+          <option value="8">8 fps</option>
+          <option value="12">12 fps</option>
+        </select>
+        <svg class="ico" aria-hidden="true"><use href="#chevron"/></svg>
+      </span>
+    </label>
+    <label class="loop"><input id="loop" type="checkbox" checked role="switch">Loop</label>
+  </div>
+  <div class="flow">
+    <figure class="pane input">
+      <h2>Input matrix <span class="size">10 × 10</span></h2>
+      <div id="inputGrid" class="matrix" role="img" aria-label="Simulated concentration field in arbitrary units">
+        <div id="window" aria-hidden="true"></div>
+      </div>
+      <figcaption class="note"><span class="marker"></span><span id="coords">Rows 1–4 · Columns 1–4</span></figcaption>
+    </figure>
+    <div class="operator" aria-hidden="true">
+      <svg class="ico"><use href="#arrow"/></svg><span>Multiply</span>
+    </div>
+    <figure class="pane kernel">
+      <h2>Kernel <span class="size">4 × 4</span></h2>
+      <div class="kernel-body">
+        <label class="pick">
+          <select id="filter" aria-label="Kernel type">
+            <option value="vertical">Vertical edges</option>
+            <option value="horizontal">Horizontal edges</option>
+            <option value="mean">Local average</option>
+            <option value="sum">Local sum</option>
+          </select>
+          <svg class="ico" aria-hidden="true"><use href="#chevron"/></svg>
+        </label>
+        <div id="kernelGrid" class="matrix" role="img" aria-label="Kernel weights"></div>
+        <div class="calc">
+          <div id="operation"></div>
+          <div id="sumText"></div>
+        </div>
+      </div>
+      <figcaption class="note">Weights stay fixed</figcaption>
+    </figure>
+    <div class="operator" aria-hidden="true">
+      <svg class="ico"><use href="#arrow"/></svg><span>Sum</span>
+    </div>
+    <figure class="pane output">
+      <h2>Feature map <span class="size" id="outSize">7 × 7</span></h2>
+      <div id="outputGrid" class="matrix" role="group" aria-label="Output values. Select a cell to inspect it."></div>
+      <figcaption class="note"><b id="position"></b><span class="sep"> · </span>Select any cell to pause</figcaption>
+    </figure>
+  </div>
+  <div class="settings">
+    <div class="stride">
+      Stride
+      <div role="group" aria-label="Kernel stride in cells">
+        <button data-stride="1" aria-pressed="true">1</button>
+        <button data-stride="2" aria-pressed="false">2</button>
+        <button data-stride="3" aria-pressed="false">3</button>
+      </div>
+    </div>
+    <div id="sizeRule">No padding &nbsp;·&nbsp; Output width <b>⌊(10 − 4) / 1⌋ + 1 = 7</b></div>
+    <button id="detailToggle" aria-expanded="false" aria-controls="details">
+      <span>Show 16 products</span>
+      <svg class="ico" aria-hidden="true"><use href="#chevron"/></svg>
+    </button>
+  </div>
+  <section id="details" class="details" hidden>
+    <h3 id="detailTitle"></h3>
+    <p>Multiply each input value by the kernel weight in the same position. Add the four row sums to get the output.</p>
+    <div class="worked" id="worked" aria-label="Products grouped by row"></div>
+    <p id="total"></p>
+  </section>
+</section>
+<div id="status" role="status" class="sr"></div>
+<footer>
+  <p id="reading"></p>
+  <details>
+    <summary>How the calculation works <svg class="ico" aria-hidden="true"><use href="#chevron"/></svg></summary>
+    <p>The input values are simulated concentrations in arbitrary units. The orange outline marks the
+      <b>receptive field</b> of one output cell. Each of its 16 values is multiplied by the corresponding
+      weight in the kernel. The sum goes into the outlined cell of the feature map.</p>
+    <p><b>Stride</b> is the number of input cells the window moves per step. The kernel moves from
+      left to right, then starts the next row. With no padding, the whole kernel must fit inside the input.
+      Each side of the output has ⌊(10 − 4) / stride⌋ + 1 cells. The floor symbols mean round down.</p>
+    <p><b>Try it.</b> Change the stride from 1 to 2. The output shrinks from 7 × 7 to 4 × 4.
+      Does the number of input values contributing to each output change?</p>
+    <p><b>CNN convention.</b> The kernel stays in its original orientation. Mathematically, this is
+      cross-correlation, the operation commonly called convolution in a CNN. A mathematical convolution
+      would rotate the kernel by 180° first. This example uses one input channel, one fixed filter, unit
+      dilation, zero bias and no activation function. A CNN typically learns the weights during training.</p>
+    <p><b>Reading the display.</b> Rows and columns start at 1. Dots mark positions still to be visited.
+      Local averages are displayed to two decimal places. The calculations use unrounded values.</p>
+    <p class="keyboard"><b>Keyboard shortcuts.</b> Press <kbd>Space</kbd> to play or pause.
+      Use <kbd>←</kbd> and <kbd>→</kbd> to step, or <kbd>Home</kbd> and <kbd>End</kbd>
+      to jump to the first and last frames. Speed is measured in frames per second (fps).</p>
+  </details>
+</footer>
+</main>
+<script>
+"use strict";
+(() => {
+  const byId = id => document.getElementById(id);
+  const inputGrid = byId("inputGrid"), outputGrid = byId("outputGrid");
+  const kernelGrid = byId("kernelGrid"), outline = byId("window");
+  const filter = byId("filter"), speed = byId("speed"), slider = byId("frame");
+  const loop = byId("loop"), toggle = byId("toggle"), details = byId("details");
+  const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  // A synthetic 2D field. Each row represents ten concentration readings.
+  const X = [
+    [0,1,2,2,1,1,0,0,0,0],
+    [1,2,4,5,4,2,1,0,0,0],
+    [2,4,7,8,7,4,2,1,0,0],
+    [2,5,8,9,8,5,2,1,1,0],
+    [1,4,7,8,7,4,2,2,1,0],
+    [1,2,4,5,4,3,3,4,3,1],
+    [0,1,2,2,2,3,5,7,5,2],
+    [0,0,1,1,1,4,7,9,7,3],
+    [0,0,0,0,1,3,5,7,5,2],
+    [0,0,0,0,0,1,2,3,2,1]
+  ];
+  const N = X.length, K = 4;
+  const inputColors = ["#eef5f5","#e0f0ef","#cbe9e6","#b2dfd9","#95d2c9",
+                       "#71bfb7","#459e99","#237f7d","#0c686b","#064c56"];
+  const filters = {
+    vertical: {
+      weight: (row,col) => col < 2 ? -1 : 1,
+      operation: "Right sum − left sum",
+      caption: "Vertical edges",
+      reading: "A positive result means the concentration is higher on average in the right half of the window. A negative result means it is higher on the left."
+    },
+    horizontal: {
+      weight: (row,col) => row < 2 ? -1 : 1,
+      operation: "Bottom sum − top sum",
+      caption: "Horizontal edges",
+      reading: "A positive result means the concentration is higher on average in the bottom half of the window. A negative result means it is higher at the top."
+    },
+    mean: {
+      weight: () => 1 / (K*K),
+      operation: "Window sum ÷ 16",
+      caption: "Local average",
+      reading: "Each weight is 1/16. Averaging the 16 concentrations smooths local variations and preserves a uniform concentration."
+    },
+    sum: {
+      weight: () => 1,
+      operation: "Sum of all 16 values",
+      caption: "Local sum",
+      reading: "Every weight is 1. Compare this map with the local average. Every sum is exactly 16 times the corresponding unrounded average."
+    }
+  };
+
+  let stride = 1, side = 7, frame = 0, running = !lessMotion.matches;
+  let timer = null, frames = [], outputs = [], weights = [], maxMagnitude = 1;
+  let oldRow = -1, oldCol = -1;
+  const inputs = [], terms = [], rowTotals = [];
+  const sum = numbers => numbers.reduce((a,b) => a+b, 0);
+  const signed = n => String(n).replace("-", "−");
+  const weightText = v => v === 1/16 ? "1/16" : v === 1 ? "+1" : "−1";
+  const displayed = v => filter.value === "mean" ? v.toFixed(2) : signed(v);
+  const matrixSpeech = m => m.map(row => row.join(", ")).join(". ");
+  const cellLabel = i => "Row " + (Math.floor(i / side)+1) + ", column " + (i % side + 1);
+  function add(parent, cls, content, tag="div") {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (content !== undefined) el.textContent = content;
+    parent.appendChild(el);
+    return el;
+  }
+
+  // Set up the fixed input and the arithmetic table once.
+  for (const [i, x] of X.flat().entries()) {
+    const el = add(inputGrid, "cell", x);
+    el.style.setProperty("--shade", inputColors[x]);
+    el.style.setProperty("--number", x >= 7 ? "white" : x === 0 ? "#536e79" : "#102f39");
+    inputs.push(el);
+  }
+  inputGrid.setAttribute("aria-label", "Concentration field, rows 1 through 10. " + matrixSpeech(X));
+  for (const name of ["Column 1", "Column 2", "Column 3", "Column 4", "Row sum"])
+    add(byId("worked"), "colname", name);
+  for (let r=0; r<K; r++) {
+    for (let c=0; c<K; c++) terms.push(add(byId("worked"), "term"));
+    rowTotals.push(add(byId("worked"), "rowtotal"));
+  }
+
+  // At each position, multiply matching entries and sum them.
+  // The CNN convention keeps the kernel in its original orientation.
+  function calculate(row, col) {
+    const top = row*stride, left = col*stride;
+    const values = [], products = [], rows = [];
+    let positiveHalf = 0, negativeHalf = 0;
+    for (let i=0; i<K; i++) {
+      let rowSum = 0;
+      for (let j=0; j<K; j++) {
+        const x = X[top+i][left+j], w = weights[i][j];
+        values.push(x);
+        products.push(x*w);
+        rowSum += x*w;
+        if (w < 0) negativeHalf += x;
+        else positiveHalf += x;
+      }
+      rows.push(rowSum);
+    }
+    return {row, col, top, left, values, products, rows,
+            positiveHalf, negativeHalf, value:sum(rows)};
+  }
+
+  function build(keepPosition=false) {
+    const preset = filters[filter.value];
+    side = Math.floor((N-K)/stride)+1;
+    if (!keepPosition) frame = 0;
+    oldRow = oldCol = -1;
+    kernelGrid.replaceChildren();
+    weights = Array.from({length:K}, (_,i) =>
+      Array.from({length:K}, (_,j) => preset.weight(i,j)));
+    for (const w of weights.flat()) {
+      const cls = w < 0 ? "negative" : "positive";
+      add(kernelGrid, "cell " + cls + (w === 1/16 ? " fraction" : ""), weightText(w));
+    }
+    kernelGrid.setAttribute("aria-label", preset.caption + " kernel. " + matrixSpeech(weights));
+    byId("reading").innerHTML = "<b>" + preset.caption + ".</b> " + preset.reading;
+    byId("operation").textContent = preset.operation;
+
+    frames = Array.from({length:side*side}, (_,i) => calculate(Math.floor(i/side), i%side));
+    // Keep the color scale fixed throughout each scan.
+    maxMagnitude = Math.max(1, ...frames.map(f => Math.abs(f.value)));
+    outputGrid.replaceChildren();
+    outputGrid.style.setProperty("--n", side);
+    outputGrid.dataset.size = side;
+    outputs = frames.map(({value}, i) => {
+      const el = add(outputGrid, "cell", "·", "button");
+      const t = Math.abs(value)/maxMagnitude;
+      const end = value < 0 ? [86,62,151] : [0,103,94];
+      const start = [239,244,246];
+      const rgb = end.map((n,k) => Math.round(start[k] + t*(n - start[k])));
+      el.style.setProperty("--shade", "rgb(" + rgb.join(",") + ")");
+      const lightText = t >= (value < 0 ? .75 : .81);
+      el.style.setProperty("--number", lightText ? "white" : t > .58 ? "#000305" : "#122c3d");
+      el.title = "Inspect " + cellLabel(i).toLowerCase();
+      el.addEventListener("click", () => seek(i));
+      return el;
+    });
+    slider.max = frames.length;
+    byId("frameCount").textContent = frames.length;
+    byId("outSize").textContent = side + " × " + side;
+    byId("sizeRule").innerHTML = "No padding &nbsp;·&nbsp; Output width " +
+      "<b>⌊(10 − 4) / " + stride + "⌋ + 1 = " + side + "</b>";
+    draw();
+    schedule();
+  }
+
+  function drawCalculation(f) {
+    const n = sum(f.values);
+    const result = "<strong>" + displayed(f.value) + "</strong>";
+    let calc;
+    if (filter.value === "mean") {
+      const sign = Number(displayed(f.value)) === f.value ? "=" : "≈";
+      calc = n + " ÷ 16 " + sign + " " + result;
+    } else if (filter.value === "sum") {
+      calc = "Σ = " + result;
+    } else {
+      calc = '<span class="pos">' + f.positiveHalf + '</span> − <span class="neg">' +
+             f.negativeHalf + '</span> = ' + result;
+    }
+    byId("sumText").innerHTML = calc;
+    if (details.hidden) return;
+    byId("detailTitle").textContent = "Output cell (" + (f.row+1) + ", " + (f.col+1) + ")";
+    const mean = filter.value === "mean";
+    for (let i=0; i<K*K; i++) {
+      const w = weights[Math.floor(i/K)][i%K];
+      const wString = w < 0 ? "(−1)" : mean ? "1/16" : "1";
+      const part = mean ? f.values[i] + "/16" : signed(f.products[i]);
+      terms[i].className = "term " + (w < 0 ? "negative" : "positive");
+      terms[i].innerHTML = "<span>" + f.values[i] + " × " + wString + "</span><strong>= " + part + "</strong>";
+    }
+    for (let i=0; i<K; i++) {
+      rowTotals[i].textContent = mean ? (f.rows[i]*16)+"/16" : signed(f.rows[i]);
+    }
+    const parts = f.rows.map((v,i) => mean ? (v*16)+"/16" :
+      (v < 0 && i > 0) ? "(" + signed(v) + ")" : signed(v));
+    const exact = mean && Number(displayed(f.value)) !== f.value ? " ≈ " + displayed(f.value) : "";
+    byId("total").innerHTML = parts.join(" + ") + " = <strong>" + signed(f.value) + exact + "</strong>";
+  }
+
+  function draw() {
+    const f = frames[frame];
+    const isNeighbor = oldRow === f.row && Math.abs(oldCol-f.col) === 1;
+    outline.classList.toggle("slide", isNeighbor);
+    outline.style.setProperty("--duration", Math.min(140,300/Number(speed.value))+"ms");
+    outline.style.transform = "translate(" + (100*f.left/K) + "%," + (100*f.top/K) + "%)";
+    oldRow = f.row;
+    oldCol = f.col;
+    for (let i=0; i<inputs.length; i++) {
+      const r = Math.floor(i/N), c = i%N;
+      inputs[i].classList.toggle("active",r >= f.top && r < f.top+K && c >= f.left && c < f.left+K);
+    }
+    byId("coords").textContent = "Rows " + (f.top+1) + "–" + (f.top+K) +
+      " · Columns " + (f.left+1) + "–" + (f.left+K);
+    byId("position").textContent = "Cell (" + (f.row+1) + ", " + (f.col+1) + ")";
+    drawCalculation(f);
+    outputs.forEach((el,i) => {
+      const visited = i <= frame;
+      const value = visited ? displayed(frames[i].value) : "·";
+      el.className = "cell" + (i === frame ? " current" : visited ? " done" : "") +
+                     (filter.value === "mean" && visited ? " decimal" : "");
+      el.tabIndex = i === frame ? 0 : -1;
+      if (el.textContent !== value) el.textContent = value;
+      el.setAttribute("aria-label",cellLabel(i) + (visited ? ", value " + value : ", pending"));
+      if (i === frame) el.setAttribute("aria-current","step");
+      else el.removeAttribute("aria-current");
+    });
+    byId("frameNumber").textContent = frame+1;
+    slider.value = frame+1;
+    slider.setAttribute("aria-valuetext","Frame " + (frame+1) + " of " + frames.length);
+    slider.style.setProperty("--progress", (100 * frame / (frames.length - 1)) + "%");
+    byId("prev").disabled = frame === 0;
+    byId("next").disabled = frame === frames.length-1;
+    if (frame === frames.length-1 && !loop.checked) running = false;
+    updateButton();
+  }
+
+  function updateButton() {
+    toggle.querySelector("use").setAttribute("href", running ? "#pause" : "#play");
+    toggle.querySelector("span").textContent = running ? "Pause" :
+      frame === frames.length - 1 ? "Replay" : "Play";
+  }
+  function announce() {
+    const f = frames[frame];
+    byId("status").textContent = byId("coords").textContent + ". Output " + cellLabel(frame) +
+      " equals " + displayed(f.value) + ".";
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (!running || document.hidden) return;
+    timer = setTimeout(() => {
+      frame = (frame+1) % frames.length;
+      draw();
+      if (!running) announce();
+      schedule();
+    }, 1000/Number(speed.value));
+  }
+  function seek(index) {
+    running = false;
+    frame = Math.min(frames.length-1, Math.max(0,index));
+    draw();
+    schedule();
+    announce();
+  }
+  function playPause() {
+    if (running) { seek(frame); return; }
+    if (frame === frames.length-1) frame = 0;
+    running = true;
+    draw();
+    schedule();
+  }
+  toggle.addEventListener("click",playPause);
+  byId("first").addEventListener("click", () => seek(0));
+  byId("prev").addEventListener("click", () => seek(frame-1));
+  byId("next").addEventListener("click", () => seek(frame+1));
+  slider.addEventListener("input", () => seek(Number(slider.value)-1));
+  speed.addEventListener("change",schedule);
+  loop.addEventListener("change", () => {
+    if (!loop.checked && frame === frames.length-1) seek(frame);
+  });
+  document.addEventListener("visibilitychange",schedule);
+  if (lessMotion.addEventListener) lessMotion.addEventListener("change", e => {
+    if (e.matches) seek(frame);
+  });
+  filter.addEventListener("change", () => {
+    build(true);
+    if (!running) announce();
+  });
+  for (const button of document.querySelectorAll("[data-stride]")) {
+    button.addEventListener("click", () => {
+      if (Number(button.dataset.stride) === stride) return;
+      stride = Number(button.dataset.stride);
+      for (const b of document.querySelectorAll("[data-stride]"))
+        b.setAttribute("aria-pressed", String(b === button));
+      build();
+      announce();
+    });
+  }
+  byId("detailToggle").addEventListener("click", e => {
+    const expand = details.hidden;
+    details.hidden = !expand;
+    const b = e.currentTarget;
+    b.setAttribute("aria-expanded",String(expand));
+    b.querySelector("span").textContent = (expand ? "Hide" : "Show") + " 16 products";
+    if (expand) {
+      seek(frame);
+      details.scrollIntoView({block:"nearest",behavior: lessMotion.matches ? "auto" : "smooth"});
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("select,input,summary")) return;
+    const insideMap = outputGrid.contains(e.target);
+    if (e.key === " " && !e.target.closest("button")) {
+      e.preventDefault();
+      if (!e.repeat) playPause();
+      return;
+    }
+    const offsets = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-side, ArrowDown:side};
+    if (e.key === "Home") seek(0);
+    else if (e.key === "End") seek(frames.length-1);
+    else if (Object.hasOwn(offsets,e.key)) seek(frame + offsets[e.key]);
+    else return;
+    e.preventDefault();
+    if (insideMap) outputs[frame].focus({preventScroll:true});
+  });
+  const full = byId("full");
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+    full.hidden = false;
+    full.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        full.hidden = true;
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      const expanded = !!document.fullscreenElement;
+      const label = expanded ? "Exit full screen" : "Full screen";
+      full.title = label;
+      full.setAttribute("aria-label",label);
+      full.querySelector("span").textContent = label;
+      full.querySelector("use").setAttribute("href", expanded ? "#contract" : "#expand");
+    });
+  }
+  build();
+})();
+</script>
+</body>
+</html>

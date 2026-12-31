@@ -2778,6 +2778,8 @@ $$
 
 Note the sign of the index: convolution uses $n - k$, cross-correlation uses $n + k$.
 
+[Explore the interactive example](convolution.html)
+
 ??? info "Advanced material"
 
     **Deep learning frameworks implement cross-correlation but call it convolution.** PyTorch's
