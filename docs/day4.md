@@ -108,6 +108,9 @@ development, although modern multilayer networks are substantially more flexible
 A **feedforward neural network** processes information sequentially from the input layer to the output layer 
 without feedback connections or recurrent cycles.
 
+The first working model that contained several layers was published by Alexey Ivakhnenko and Valentin Lapa in 
+*Cybernetic Predicting Devices* (1965). 
+
 #### Architecture Components
 
 ##### Input Layer
@@ -2775,67 +2778,69 @@ $$
 
 Note the sign of the index: convolution uses $n - k$, cross-correlation uses $n + k$.
 
-**Deep learning frameworks implement cross-correlation but call it convolution.** PyTorch's
-`nn.Conv1d` and `nn.Conv2d`, and the equivalent operations in other libraries, compute the
-expressions above for a single input channel, with the bias added when enabled. The two operations
-have equivalent expressive power for learned kernels. Reversing the kernel and matching the indexing
-and padding converts one convention to the other. Independently trained networks need not learn
-the same filters. The distinction matters
-when a kernel is fixed in advance from a physical model, or when convolution results are compared
-against those from signal-processing software.
+??? info "Advanced material"
 
-#### Properties of convolution
+    **Deep learning frameworks implement cross-correlation but call it convolution.** PyTorch's
+    `nn.Conv1d` and `nn.Conv2d`, and the equivalent operations in other libraries, compute the
+    expressions above for a single input channel, with the bias added when enabled. The two operations
+    have equivalent expressive power for learned kernels. Reversing the kernel and matching the indexing
+    and padding converts one convention to the other. Independently trained networks need not learn
+    the same filters. The distinction matters
+    when a kernel is fixed in advance from a physical model, or when convolution results are compared
+    against those from signal-processing software.
 
-True convolution is commutative, associative, and distributive over addition:
+    #### Properties of convolution
 
-$$
-f * g = g * f,
-\qquad
-(f * g) * h = f * (g * h),
-\qquad
-f * (g + h) = f * g + f * h .
-$$
+    True convolution is commutative, associative, and distributive over addition:
 
-Cross-correlation is **not** commutative, which is one reason the mathematical literature
-maintains the distinction.
+    $$
+    f * g = g * f,
+    \qquad
+    (f * g) * h = f * (g * h),
+    \qquad
+    f * (g + h) = f * g + f * h .
+    $$
 
-A result of particular relevance to computational chemistry is the **convolution theorem**:
-convolution in real space corresponds to pointwise multiplication in Fourier space,
+    Cross-correlation is **not** commutative, which is one reason the mathematical literature
+    maintains the distinction.
 
-$$
-\mathcal{F}\{f * g\} = \mathcal{F}\{f\} \cdot \mathcal{F}\{g\},
-$$
+    A result of particular relevance to computational chemistry is the **convolution theorem**:
+    convolution in real space corresponds to pointwise multiplication in Fourier space,
 
-which is the basis of FFT-accelerated convolution. Related Fourier-transform ideas also
-appear in signal processing and computational physics.
+    $$
+    \mathcal{F}\{f * g\} = \mathcal{F}\{f\} \cdot \mathcal{F}\{g\},
+    $$
 
-#### Output size and receptive field
+    which is the basis of FFT-accelerated convolution. Related Fourier-transform ideas also
+    appear in signal processing and computational physics.
 
-For an input of length $L_{\text{in}}$, kernel size $K$, padding $P$, stride $S$, and dilation
-$D$, the output length is
+    **Output Size and Receptive Field**
 
-$$
-L_{\text{out}}
-=
-\left\lfloor
-\frac{L_{\text{in}} + 2P - D(K - 1) - 1}{S}
-\right\rfloor
-+ 1 .
-$$
+    In a convolutional neural network, the kernel size determines how many
+    neighboring input positions are processed simultaneously. For a 1D
+    convolution with unit stride, unit dilation, and no padding, the output
+    length is given by
 
-With the common choice $S = 1$, $D = 1$, and no padding, this reduces to
-$L_{\text{out}} = L_{\text{in}} - K + 1$: each convolution shortens the sequence by $K - 1$.
+    $$
+    L_{\mathrm{out}} = L_{\mathrm{in}} - K + 1,
+    $$
 
-Stacking layers enlarges the **receptive field**, the extent of the original input that
-can influence one output unit. For $L$ stacked layers of kernel size $K$ with unit stride and unit dilation, the
-receptive field grows linearly,
+    where $L_{\mathrm{in}}$ is the input length and $K$ is the kernel size.
 
-$$
-R = 1 + L\,(K - 1),
-$$
+    The **receptive field** describes the number of original input positions
+    that can influence a particular output neuron. For $n$ consecutive
+    convolutional layers with the same kernel size, it is given by
 
-so two layers with $K=3$ cover five input positions. The parameter count also depends on the number of
-channels. A stack of small 1D kernels can use more parameters than one wider kernel.
+    $$
+    R = 1 + n(K-1).
+    $$
+
+    For example, two consecutive convolutional layers with $K=3$ have a
+    receptive field of five input positions. In molecular applications,
+    increasing the receptive field allows the network to capture progressively
+    longer patterns within SMILES sequences, potentially identifying more
+    complex combinations of chemical features.
+
 
 ### 4.2 1D CNNs for SMILES strings
 
@@ -4541,7 +4546,7 @@ why matching bit frequencies alone is insufficient to establish chemical validit
 with equal input, hidden and latent dimensions. For the deterministic model, decode the encoder mean and train with reconstruction loss alone.
 Compare validation reconstruction and discuss whether sampling from a standard normal distribution is justified for each model.
 
-## 7. Other Architectures and Learning Strategies (Brief Overview)
+## 7. Other Architectures and Learning Strategies
 
 This course focuses on four central model families: FNNs, CNNs, RNNs, and VAEs. Other methods
 are important but are introduced only to show where they fit in molecular and materials ML.
