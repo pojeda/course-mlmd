@@ -2512,13 +2512,17 @@ chosen descriptors, and they provide useful baselines for more complex neural ne
 
 ### 3.0 Feature Engineering Principles
 
-**Domain knowledge is key**:
+**Domain knowledge is key**
 
 - Choose descriptors relevant to the property being predicted
-- For solubility: polarity, surface area, H-bond capacity
-- For toxicity: reactive functional groups, lipophilicity
+- For aqueous solubility, consider polarity, surface area, and hydrogen-bonding capacity
+- For a specific toxicity endpoint, consider reactive functional groups and lipophilicity
 
-**Feature scaling**:
+**Feature scaling**
+
+Molar mass and hydrogen bond donor count can span very different ranges.
+Scaling puts these descriptors on comparable scales while keeping all columns.
+The three scalers below are alternatives. Each starts from the original data.
 
 ??? note "Example"
 
@@ -2558,72 +2562,163 @@ Note that the scaler is always fit on the training set only and then applied to
 the test set. Fitting on the full dataset would leak information from the test
 set into the model.
 
-**Feature selection**:
+**Feature selection**
 
-??? note "Example"
+Feature selection determines which input features (columns) to retain when
+building a machine learning model. Suppose we want to predict aqueous solubility.
+How can we determine which molecular descriptors are most useful for this task?
+Two common approaches to feature selection are **filter methods** and
+**wrapper methods**.
 
-    ```python
-    from sklearn.feature_selection import (
-        VarianceThreshold,
-        SelectKBest,
-        f_regression,
-        RFE,
-        SelectFromModel
-    )
+??? info "Advanced: Filters and Wrappers"
 
-    from sklearn.ensemble import RandomForestRegressor
-    from sklearn.model_selection import train_test_split
-    from sklearn.datasets import make_regression
+    **Filter methods** ask questions such as “How strongly does the number of hydrogen
+    bond donors correlate with solubility?” A filter screens features independently
+    of the prediction model. `SelectKBest` with `f_regression` ranks features by their
+    individual linear associations with the target. Scoring each feature separately
+    can miss descriptors that are useful only in combination. An unsupervised filter
+    such as `VarianceThreshold` uses only the variation in each feature and ignores
+    the target.
 
-    # Generate data so that this example runs independently.
-    X, y = make_regression(
-        n_samples=200, n_features=20, n_informative=8,
-        noise=10.0, random_state=42
-    )
+    **Wrapper methods** ask questions such as “If the model already uses polar surface
+    area, does adding the donor count improve its predictions?” A wrapper evaluates
+    different feature subsets by repeatedly fitting a chosen model. In the example,
+    `SequentialFeatureSelector` starts with no features. At each step, it adds the
+    feature that gives the lowest cross-validated mean absolute error. It stops
+    when it has selected 10 features. These repeated fits usually make wrappers
+    slower than filters.
 
-    # Split first to avoid data leakage
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
+    **Recursive feature elimination (RFE)** also uses repeated model fits. It starts
+    with all features, removes the least important feature according to the fitted
+    model, and refits it. Here, RFE uses a random forest's importance scores to
+    choose which feature to drop. The last method, `SelectFromModel`, applies an
+    importance threshold to a single fitted forest.
 
-    # Remove low-variance features
-    variance_selector = VarianceThreshold(threshold=0.01)
+    The example applies each method separately to the same 20 synthetic features.
+    Only eight contribute to the target. We rescale one of these eight features
+    as if we were converting milligrams to grams. Can a variance filter discard
+    a useful feature?
 
-    X_train_high_var = variance_selector.fit_transform(X_train)
-    X_test_high_var = variance_selector.transform(X_test)
+    ??? note "Example"
 
-    # Select top 10 features using univariate regression scores
-    kbest_selector = SelectKBest( score_func=f_regression, k=10)
+        ```python
+        import numpy as np
+        from sklearn.feature_selection import (
+            VarianceThreshold,
+            SelectKBest,
+            f_regression,
+            SequentialFeatureSelector,
+            RFE,
+            SelectFromModel
+        )
 
-    X_train_selected = kbest_selector.fit_transform(X_train, y_train)
-    X_test_selected = kbest_selector.transform(X_test)
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.linear_model import LinearRegression
+        from sklearn.model_selection import train_test_split
+        from sklearn.datasets import make_regression
 
-    # Recursive Feature Elimination
-    rfe_model = RandomForestRegressor(n_estimators=30, random_state=42)
+        # Generate data so that this example runs independently.
+        X, y, coef = make_regression(
+            n_samples=200, n_features=20, n_informative=8,
+            noise=10.0, coef=True, random_state=42
+        )
 
-    rfe_selector = RFE( estimator=rfe_model, n_features_to_select=10)
+        # Identify the feature with the largest absolute coefficient in the simulation.
+        rescaled = np.argmax(np.abs(coef))
 
-    X_train_rfe = rfe_selector.fit_transform(X_train, y_train)
-    X_test_rfe = rfe_selector.transform(X_test)
+        # Split first to avoid data leakage
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42
+        )
 
-    # Feature importance from a fitted model
-    importance_model = RandomForestRegressor( n_estimators=100, random_state=42)
+        # Simulate the same change of units in both sets.
+        factor = 0.001
+        X_train[:, rescaled] *= factor
+        X_test[:, rescaled] *= factor
 
-    importance_model.fit(X_train, y_train)
+        # Unsupervised filter. Keep features with training variance above 0.01.
+        variance_selector = VarianceThreshold(threshold=0.01)
 
-    # With prefit=True, the estimator is already fitted, so we call
-    # transform directly (without fitting the selector again).
-    importance_selector = SelectFromModel(
-        importance_model, prefit=True, threshold="median"
-    )
+        X_train_high_var = variance_selector.fit_transform(X_train)
+        X_test_high_var = variance_selector.transform(X_test)
 
-    X_train_important = importance_selector.transform(X_train)
-    X_test_important = importance_selector.transform(X_test)
-    ```
+        # Supervised filter. Keep the 10 features with the highest F-statistics.
+        kbest_selector = SelectKBest(score_func=f_regression, k=10)
 
-When feature selection is combined with cross-validation, the selector must be fitted
-separately within each training fold. A scikit-learn `Pipeline` can enforce this and
-prevent information from the validation fold from influencing feature selection.
+        X_train_selected = kbest_selector.fit_transform(X_train, y_train)
+        X_test_selected = kbest_selector.transform(X_test)
+
+        # Wrapper method. Add one feature at a time using five-fold cross-validation.
+        # Maximizing negative MAE minimizes mean absolute error.
+        forward_selector = SequentialFeatureSelector(
+            estimator=LinearRegression(),
+            n_features_to_select=10,
+            direction="forward",
+            scoring="neg_mean_absolute_error",
+            cv=5
+        )
+
+        X_train_forward = forward_selector.fit_transform(X_train, y_train)
+        X_test_forward = forward_selector.transform(X_test)
+
+        # Recursive elimination. Use importance scores to decide what to remove.
+        rfe_model = RandomForestRegressor(n_estimators=100, random_state=42)
+
+        rfe_selector = RFE(estimator=rfe_model, n_features_to_select=10)
+
+        X_train_rfe = rfe_selector.fit_transform(X_train, y_train)
+        X_test_rfe = rfe_selector.transform(X_test)
+
+        # Model-based selection. Keep importances at or above the median.
+        importance_model = RandomForestRegressor(n_estimators=100, random_state=42)
+
+        importance_model.fit(X_train, y_train)
+
+        # With prefit=True, the estimator is already fitted, so we call
+        # transform directly (without fitting the selector again).
+        importance_selector = SelectFromModel(
+            importance_model, prefit=True, threshold="median"
+        )
+
+        X_train_important = importance_selector.transform(X_train)
+        X_test_important = importance_selector.transform(X_test)
+
+        # Compare the selected columns with the eight known informative columns.
+        print("Informative columns:", np.flatnonzero(coef))
+        print("Rescaled column:", rescaled)
+
+        for name, selector in [
+            ("Variance filter", variance_selector),
+            ("F-test filter", kbest_selector),
+            ("Forward selection", forward_selector),
+            ("RFE", rfe_selector),
+            ("SelectFromModel", importance_selector),
+        ]:
+            selected = selector.get_support(indices=True)
+            recovered = np.count_nonzero(coef[selected])
+            print(f"{name}: {selected}")
+            print(f"  Informative features retained: {recovered} of 8")
+        ```
+
+    **Interpreting the results**
+
+    The variance filter drops the rescaled feature, while the F-test filter keeps it.
+    Multiplying a feature by 0.001 divides its variance by one million because
+    $\operatorname{Var}(aX) = a^2\operatorname{Var}(X)$. A positive change of scale
+    preserves the correlation with the target. Set `factor = 1.0` and rerun the
+    example. Which filter changes its selection?
+
+    Forward selection uses linear regression, while RFE uses a random forest.
+    These methods can select different columns even when both retain 10 features.
+    For real materials, we rarely know which descriptors matter in advance. Compare
+    models with and without selection on the same validation folds using a metric
+    such as mean absolute error in eV for band gap prediction.
+
+    When feature selection is combined with cross-validation, the selector must be fitted
+    separately within each training fold. A scikit-learn `Pipeline` can enforce this and
+    prevent information from the validation fold from influencing feature selection.
+    For `SelectFromModel` in a pipeline, pass an unfitted estimator and leave
+    `prefit=False`. Reserve the test set for the final evaluation.
 
 ### 3.1 Decision Trees
 
