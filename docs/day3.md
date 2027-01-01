@@ -2507,10 +2507,10 @@ periodic images would undercount the neighbors near cell boundaries.
 ## 3. Traditional Machine Learning Methods
 
 Classical machine learning remains important for molecular and materials property prediction.
-Models such as Random Forests can perform well with relatively small datasets and carefully
+Models such as Decision Trees and Random Forests can perform well with relatively small datasets and carefully
 chosen descriptors, and they provide useful baselines for more complex neural networks.
 
-### 3.1 Feature Engineering Principles
+### 3.0 Feature Engineering Principles
 
 **Domain knowledge is key**:
 
@@ -2624,6 +2624,27 @@ set into the model.
 When feature selection is combined with cross-validation, the selector must be fitted
 separately within each training fold. A scikit-learn `Pipeline` can enforce this and
 prevent information from the validation fold from influencing feature selection.
+
+### 3.1 Decision Trees
+
+A **decision tree** is a supervised machine learning algorithm used for both
+classification and regression. It represents a series of decisions in a hierarchical,
+tree-like structure. Starting from the **root node**, the dataset is recursively divided
+into smaller subsets according to conditions applied to individual features. Each
+**internal node** represents a decision, each **branch** represents a possible outcome,
+and each **leaf node** provides a final prediction. For example, a decision tree
+predicting the band gap of a material might divide samples according to their average
+electronegativity or atomic mass.
+
+![Decision trees](images/decision-tree.png)
+
+During training, the algorithm selects features and thresholds that produce increasingly
+homogeneous subsets. For regression, predictions are typically obtained by averaging
+the target values within each leaf, while classification generally assigns the most
+frequent class. Decision trees are easy to interpret and can capture nonlinear
+relationships. However, deep trees are prone to overfitting. This limitation motivates
+the development of ensemble methods such as **Random Forests**, which combine the
+predictions of multiple decision trees to improve generalization.
 
 ### 3.2 Random Forests
 
