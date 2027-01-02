@@ -2588,7 +2588,7 @@ Two common approaches to feature selection are **filter methods** and
     when it has selected 10 features. These repeated fits usually make wrappers
     slower than filters.
 
-    **Recursive feature elimination (RFE)** also uses repeated model fits. It starts
+    **Recursive feature elimination (RFE)** is a wrapper method that uses repeated model fits. It starts
     with all features, removes the least important feature according to the fitted
     model, and refits it. Here, RFE uses a random forest's importance scores to
     choose which feature to drop. The last method, `SelectFromModel`, applies an
